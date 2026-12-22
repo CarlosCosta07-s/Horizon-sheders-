@@ -8,7 +8,7 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.6.0.hshader`.
+1. Baixe `ceu_de_verao-1.7.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -84,6 +84,26 @@ A névoa, o tom do céu e as partículas mudam com o bioma, em transição de al
 | Cogumelos | Lilás | Esporos |
 | Cavernas (pingentes, exuberantes, deep dark, enxofre) | Própria de cada uma | Gotas, vagalumes, almas, pó amarelo |
 | Nether (5 biomas) e End | Própria de cada um | Brasas, esporos, almas, cinzas |
+
+## Cavernas, oceano e outono
+
+- A névoa só esconde o limite do mundo gerado; perto de você nada é encoberto.
+- Cavernas em sombra fria com poeira no ar. Na cidade ancestral (deep dark) o sculk pulsa, há almas flutuando e uma
+  batida escura nas bordas da tela.
+- Dentro d'água: rede de luz no fundo, fachos vindos de cima e plâncton. Na superfície do mar aberto, cristas de espuma.
+- Dappled Forest: céu âmbar e folhas vermelhas, laranjas e amarelas caindo.
+
+## Interface
+
+O shader não muda menus; isso é feito pelo pacote de texturas `ceu_de_verao_interface.zip`, que redesenha o
+inventário, baús, bancada, fornalhas, as demais estações e a barra de itens.
+
+1. Coloque o zip na pasta `resourcepacks`.
+2. No jogo, vá em **Opções > Pacotes de recursos** e ative.
+
+![Prévia da interface](previa_interface.png)
+
+Para gerar de novo: `cd ui && python3 gerar.py` (precisa do Pillow).
 
 ## Janelas acesas
 

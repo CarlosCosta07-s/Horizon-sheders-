@@ -57,6 +57,7 @@ override particulas: bool = true;
 
 fn tipo_do_bioma() -> u32 {
     switch frame.biome_key {
+        case 36u: { return 14u; }
         case 1u: { return 3u; }
         case 2u: { return 3u; }
         case 21u: { return 3u; }
@@ -104,6 +105,9 @@ fn visual_da_particula(tipo: u32) -> array<vec4<f32>, 2> {
         case 11u: { return array<vec4<f32>, 2>(vec4<f32>(0.62, 0.78, 0.95, 0.025), vec4<f32>(0.00, -1.10, 0.0, 0.0)); }
         case 12u: { return array<vec4<f32>, 2>(vec4<f32>(0.95, 0.80, 0.28, 0.035), vec4<f32>(0.12, -0.18, 0.0, 0.0)); }
         case 13u: { return array<vec4<f32>, 2>(vec4<f32>(0.88, 0.90, 0.20, 0.060), vec4<f32>(0.03, 0.14, 0.0, 0.0)); }
+        case 14u: { return array<vec4<f32>, 2>(vec4<f32>(0.95, 0.50, 0.12, 0.060), vec4<f32>(0.16, -0.24, 0.0, 0.0)); }
+        case 15u: { return array<vec4<f32>, 2>(vec4<f32>(0.62, 0.90, 0.95, 0.070), vec4<f32>(0.03, 0.07, 0.0, 0.0)); }
+        case 16u: { return array<vec4<f32>, 2>(vec4<f32>(0.75, 0.72, 0.66, 0.025), vec4<f32>(0.02, -0.02, 0.0, 0.0)); }
         default: { return array<vec4<f32>, 2>(vec4<f32>(0.0), vec4<f32>(0.0)); }
     }
 }
@@ -111,14 +115,22 @@ fn visual_da_particula(tipo: u32) -> array<vec4<f32>, 2> {
 // Vagalumes, neve cintilante, areia, pétalas, esporos, cinzas, brasas e almas,
 // em quadradinhos que flutuam à sua volta. Devolve cor e opacidade.
 fn particulas_bioma(uv: vec2<f32>) -> vec4<f32> {
-    let tipo = tipo_do_bioma();
-    if tipo == 0u || frame.eye_in != 0u {
-        return vec4<f32>(0.0);
-    }
+    var tipo = tipo_do_bioma();
+    let caverna = frame.biome_key == 19u || frame.biome_key == 20u || frame.biome_key == 34u || frame.biome_key == 35u;
     var abrigo = 1.0;
-    // Ao ar livre no mundo normal; as cavernas especiais têm as suas.
-    if frame.dimension == 0 && frame.biome_key != 19u && frame.biome_key != 20u && frame.biome_key != 34u && frame.biome_key != 35u {
-        abrigo = smoothstep(0.65, 0.95, frame.eye_light_smooth.y);
+    if frame.eye_in == 1u {
+        tipo = 15u; // plâncton e bolhas
+    } else if frame.eye_in != 0u {
+        return vec4<f32>(0.0);
+    } else if frame.dimension == 0 && !caverna {
+        if frame.eye_light_smooth.y < 0.15 {
+            tipo = 16u; // poeira em qualquer caverna
+        } else {
+            abrigo = smoothstep(0.65, 0.95, frame.eye_light_smooth.y);
+        }
+    }
+    if tipo == 0u {
+        return vec4<f32>(0.0);
     }
     // Vagalumes só quando escurece.
     if tipo == 1u && frame.biome_key != 20u {
@@ -153,7 +165,35 @@ fn particulas_bioma(uv: vec2<f32>) -> vec4<f32> {
         brilho = max(sin(frame.time * (1.5 + k * 2.0) + k * 30.0), 0.0);
     }
     let longe_dos_polos = 1.0 - smoothstep(0.6, 0.85, abs(d.y));
-    return vec4<f32>(visual[0].rgb, clamp(forma, 0.0, 1.0) * brilho * abrigo * longe_dos_polos * 0.85 * atmosfera);
+    var cor = visual[0].rgb;
+    // Folhas de outono: vermelhas, laranjas e amarelas.
+    if tipo == 14u {
+        cor = mix(vec3<f32>(0.80, 0.16, 0.08), vec3<f32>(1.0, 0.78, 0.18), fract(h * 733.0));
+    }
+    return vec4<f32>(cor, clamp(forma, 0.0, 1.0) * brilho * abrigo * longe_dos_polos * 0.85 * atmosfera);
+}
+
+override mar: f32 = 1.0;
+override cavernas: f32 = 1.0;
+
+// Fachos de luz descendo pela água, e o pulso da cidade ancestral.
+fn ambiente(cor: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    var g = cor;
+    if frame.eye_in == 1u && mar > 0.0 {
+        let v = frame.projection_inverse * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.5, 1.0);
+        let d = (frame.view_inverse * vec4<f32>(normalize(v.xyz / v.w), 0.0)).xyz;
+        let a = atan2(d.z, d.x);
+        let facho = max(sin(a * 17.0 + frame.time * 0.5) * sin(a * 7.0 - frame.time * 0.3), 0.0);
+        g += vec3<f32>(0.25, 0.55, 0.60) * facho * smoothstep(-0.1, 0.8, d.y) * frame.eye_light_smooth.y * max(frame.sun_direction.y, 0.0) * 0.35 * mar;
+    }
+    if frame.biome_key == 19u && cavernas > 0.0 && frame.eye_light_smooth.y < 0.3 {
+        // Duas batidas, como um coração, só nas bordas.
+        let f = fract(frame.time * 0.55);
+        let batida = exp(-60.0 * (f - 0.1) * (f - 0.1)) + 0.6 * exp(-60.0 * (f - 0.32) * (f - 0.32));
+        let borda = smoothstep(0.35, 0.75, length(uv - 0.5));
+        g = mix(g, vec3<f32>(0.0, 0.10, 0.13), borda * batida * 0.45 * min(cavernas, 1.0));
+    }
+    return g;
 }
 
 fn tonemap(input: TonemapInput) -> vec3<f32> {
@@ -168,6 +208,7 @@ fn tonemap(input: TonemapInput) -> vec3<f32> {
     g = mix(vec3<f32>(y), g, saturacao);
     // Sombras um pouco azuis, luzes um pouco creme.
     g += mix(vec3<f32>(-0.008, 0.0, 0.025), vec3<f32>(0.015, 0.004, -0.012), smoothstep(0.15, 0.75, y));
+    g = ambiente(g, input.uv);
     if particulas {
         let pa = particulas_bioma(input.uv);
         g = mix(g, pa.rgb, clamp(pa.a, 0.0, 1.0));

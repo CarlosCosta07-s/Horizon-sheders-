@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.6.0"
+version = "1.7.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -122,7 +122,7 @@ step = 0.25
 
 [[options]]
 id = "neblina"
-name = "Névoa azul ao longe"
+name = "Névoa no limite do mundo"
 type = "float"
 default = 0.35
 min = 0.0
@@ -354,6 +354,24 @@ min = 0.0
 max = 1.5
 step = 0.1
 
+[[options]]
+id = "cavernas"
+name = "Atmosfera das cavernas"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "mar"
+name = "Atmosfera do oceano"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
 [[textures]]
 id = "mapa_estrelas"
 file = "mapa_estrelas.png"
@@ -576,3 +594,11 @@ biomes = ["dripstone_caves"]
 [[biomes]]
 key = 35
 biomes = ["sulfur_caves"]
+
+[[biomes]]
+key = 36
+biomes = ["dappled_forest"]
+
+[[materials]]
+id = 15
+sprites = ["block/sculk", "block/sculk_vein", "block/sculk_sensor_*", "block/sculk_catalyst_*", "block/sculk_shrieker_*", "block/calibrated_sculk_sensor_*"]

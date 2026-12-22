@@ -126,21 +126,18 @@ fn rajada(xz: vec2<f32>) -> f32 {
     return smoothstep(0.55, 1.0, sin(ao_longo * 0.13 - frame.time * 1.7 + 2.0 * sin(de_lado * 0.047)));
 }
 
-// Névoa: a do jogo, mais um leve ar azulado ao longe.
+// Névoa: a do jogo, mais uma faixa que só esconde o limite do mundo gerado, na cor do bioma.
+// Nada perto de você é encoberto.
 fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
     let ceu_aberto = frame.dimension == 0 && frame.eye_in == 0u;
     var f = vanilla_fog(pos);
-    // Névoa do bioma: ao ar livre no mundo normal, sempre no Nether, no End e nas cavernas especiais.
-    let abrigo = select(1.0, luz_ceu, frame.dimension == 0 && clima_nevoa.a < 0.45);
     if frame.eye_in == 0u {
-        let cedo = select(0.0, manha() * clima_extra.w, frame.dimension == 0) * luz_ceu;
-        let inicio = mix(clima_extra.z, 4.0, cedo);
-        let denso = smoothstep(inicio, inicio + 80.0, length(pos)) * min((clima_nevoa.a * abrigo + cedo * 0.45) * nevoa_bioma, 0.92);
-        f = max(f, denso);
-    }
-    if ceu_aberto {
-        let ar = smoothstep(24.0, max(frame.render_distance, 64.0), length(pos)) * neblina * 0.6 * luz_ceu;
-        f = max(f, ar);
+        let longe = max(frame.render_distance, 64.0);
+        let dist = max(length(pos.xz), abs(pos.y));
+        let cedo = select(0.0, manha() * clima_extra.w, frame.dimension == 0);
+        let comeco = longe * (0.82 - min(neblina * 0.25 + (clima_nevoa.a * 0.14 + cedo * 0.08) * nevoa_bioma, 0.34));
+        let abrigo = select(1.0, smoothstep(0.1, 0.6, luz_ceu), frame.dimension == 0);
+        f = max(f, smoothstep(comeco, longe * 0.98, dist) * abrigo);
     }
     // Perto da câmera não há névoa: pula a conta do céu.
     if f <= 0.002 {
