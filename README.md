@@ -1,1 +1,49 @@
-# Horizon-sheders-
+# Céu de Verão: shader para Horizon
+
+Shader leve no estilo anime / pixel art, pensado para notebook com i3, vídeo integrado e 6 GB de RAM.
+
+![Prévia do céu: dia, pôr do sol e noite](previa.png)
+
+A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
+
+## Instalação
+
+1. Baixe `ceu_de_verao-1.0.0.hshader`.
+2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
+3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
+
+Precisa de uma versão do Horizon com Shader API 0.2.
+
+## Ajustes para PC fraco
+
+| Ajuste | Valor sugerido |
+| --- | --- |
+| Distância de renderização | 6 a 8 |
+| Distância de simulação | 5 |
+| Anti-aliasing | TAA |
+| Upscaling | Quality (ou Balanced se travar) |
+| Sombras do sol (opção do shader) | Desligado |
+| Quantidade de nuvens | 0 se ainda faltar FPS |
+
+Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscaling.
+
+## Por que é leve
+
+- Sem passes de pós-processamento, então o TAA e o upscaling do jogo continuam funcionando.
+- Céu desenhado em metade da resolução.
+- Mapa de sombras desligado por padrão.
+- Não lê os dados extras de terreno que gastam mais memória.
+
+## Janelas acesas
+
+Use vidro (de preferência tingido de amarelo, laranja ou branco) com uma fonte de luz atrás.
+
+## Editar
+
+Os arquivos estão em `ceu_de_verao/`. O jogo recarrega o shader ao salvar. Para verificar e empacotar, dentro do
+repositório do Horizon:
+
+```sh
+cargo run -p horizon-shader-api --bin horizon-shader -- check caminho/ceu_de_verao
+cargo run -p horizon-shader-api --bin horizon-shader -- pack caminho/ceu_de_verao
+```

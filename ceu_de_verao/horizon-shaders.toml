@@ -1,0 +1,134 @@
+schema = 1
+id = "ceu_de_verao"
+name = "Céu de Verão"
+version = "1.0.0"
+api = "0.2"
+description = "Céu azul de anime, nuvens pintadas, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
+authors = ["Carlos Costa"]
+license = "MIT"
+shared = ["comum.wgsl"]
+
+[sky]
+file = "ceu.wgsl"
+name = "Céu e nuvens"
+scale = 0.5
+clouds = "nuvens_mc"
+stars = false
+
+[material]
+file = "blocos.wgsl"
+name = "Blocos"
+
+[entity]
+file = "entidades.wgsl"
+name = "Entidades"
+
+[tonemap]
+file = "cor.wgsl"
+name = "Cor final"
+
+[frame]
+fog = "pack"
+
+[shadow]
+option = "sombras"
+resolution = 1024
+distance = 48.0
+entities_option = "sombras_mobs"
+
+[[tags]]
+id = "vidro"
+sprites = ["block/glass", "block/*_stained_glass", "block/glass_pane_top", "block/*_stained_glass_pane_top"]
+
+[[options]]
+id = "luz_quente"
+name = "Luz quente e sombra fria"
+type = "float"
+default = 0.8
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "nuvens"
+name = "Quantidade de nuvens"
+description = "Nuvens pintadas do shader. 0 desliga e deixa o céu mais leve."
+type = "float"
+default = 0.55
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "nuvens_pixel"
+name = "Nuvens em pixel art"
+type = "bool"
+default = true
+
+[[options]]
+id = "nuvens_mc"
+name = "Nuvens do Minecraft"
+type = "bool"
+default = false
+
+[[options]]
+id = "rastro_aviao"
+name = "Rastro de avião"
+type = "bool"
+default = true
+
+[[options]]
+id = "agua_bonita"
+name = "Água com reflexo do céu"
+type = "bool"
+default = true
+
+[[options]]
+id = "janelas"
+name = "Brilho das janelas à noite"
+description = "Vidro iluminado por dentro brilha em laranja."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.25
+
+[[options]]
+id = "neblina"
+name = "Névoa azul ao longe"
+type = "float"
+default = 0.35
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "saturacao"
+name = "Saturação"
+type = "float"
+default = 1.15
+min = 0.8
+max = 1.5
+step = 0.05
+
+[[options]]
+id = "vinheta"
+name = "Vinheta"
+type = "bool"
+default = true
+
+[[options]]
+id = "sombras"
+name = "Sombras do sol (pesado)"
+description = "Desligado por padrão. Só ligue se sobrar FPS."
+type = "bool"
+default = false
+
+[[options]]
+id = "sombras_mobs"
+name = "Sombras de mobs (com sombras)"
+type = "bool"
+default = false
+
+[budget]
+gpu_ms = 1.5

@@ -1,0 +1,20 @@
+// Mobs, jogadores, baús e itens: a mesma luz dos blocos.
+fn entity(input: EntityInput) -> Surface {
+    let base = input.albedo.rgb * input.tint.rgb * input.shade;
+    let gama = vec3<f32>(1.0 / 2.2);
+    let piscando = pow(mix(pow(base, gama), pow(input.overlay.rgb, gama), input.overlay.a), vec3<f32>(2.2));
+    var cor = piscando * input.lightmap;
+    // Olhos brilhantes e a mão ficam com a cor do jogo.
+    if !input.full_light && input.kind != 3u {
+        var sol = 1.0;
+        if sombras && frame.has_shadow != 0u {
+            let p = shadow_position(input.position + input.normal * max(frame.shadow_center_texel * 2.0, 0.08));
+            sol = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
+        }
+        cor *= tom_da_luz(input.normal, input.light, sol);
+    }
+    if input.kind != 3u {
+        cor = aplicar_neblina(cor, input.position, input.light.y);
+    }
+    return Surface(vec4<f32>(cor, input.albedo.a * input.tint.a));
+}
