@@ -8,12 +8,15 @@ fn entity(input: EntityInput) -> Surface {
     // Olhos brilhantes e a mão ficam com a cor do jogo.
     if !input.full_light && input.kind != 3u {
         var sol = 1.0;
-        if sombras && frame.has_shadow != 0u {
+        if sombras && frame.has_shadow != 0u && input.light.y >= 0.4 && length(input.position.xz) < frame.shadow_distance {
             let p = shadow_position(input.position + input.normal * max(frame.shadow_center_texel * 2.0, 0.08));
             sol = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
         }
-        let fonte = block_light_color(input.position);
-        let tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
+        var tocha = TOCHA_PADRAO;
+        if input.light.x > 0.02 {
+            let fonte = block_light_color(input.position);
+            tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
+        }
         cor *= tom_da_luz(input.normal, input.light, sol, tocha);
         cor *= luz_indireta(input.normal, input.light, sol);
         cor += piscando * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);

@@ -19,25 +19,42 @@ fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
     }
     let t = (NUVEM_BASE + 4.0 - mundo.y) / frame.light_direction.y;
     let ponto = mundo.xz + frame.light_direction.xz * t + vento();
-    return smoothstep(-0.03, 0.05, nuvem_massa(ponto / NUVEM_CELULA - 0.5));
+    return smoothstep(-0.03, 0.05, nuvem_massa_suave(ponto / NUVEM_CELULA));
+}
+
+// Uma leitura do mapa de sombras.
+fn amostra(p: vec3<f32>, desvio: vec2<f32>) -> f32 {
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy + desvio, p.z - 0.0008);
 }
 
 // Sombra do sol com borda suave.
-fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>) -> f32 {
-    if !sombras || frame.has_shadow == 0u {
+fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>, luz_ceu: f32) -> f32 {
+    if !sombras || frame.has_shadow == 0u || luz_ceu < 0.4 {
+        return 1.0;
+    }
+    // De costas para o sol já é sombra.
+    if dot(normal, frame.light_direction) <= -0.05 {
+        return 0.0;
+    }
+    let distancia = length(pos.xz);
+    if distancia >= frame.shadow_distance {
         return 1.0;
     }
     let p = shadow_position(pos + normal * max(frame.shadow_center_texel * 2.0, 0.05));
-    let r = 1.2 / max(frame.shadow_resolution, 1.0);
-    var luz = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
+    var luz = 0.0;
     if sombra_suave {
-        luz = (textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy + vec2<f32>(r, 0.4 * r), p.z - 0.0008)
-            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy - vec2<f32>(r, 0.4 * r), p.z - 0.0008)
-            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy + vec2<f32>(-0.4 * r, r), p.z - 0.0008)
-            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy - vec2<f32>(-0.4 * r, r), p.z - 0.0008)) * 0.25;
+        let r = 1.2 / max(frame.shadow_resolution, 1.0);
+        let dois = amostra(p, vec2<f32>(r, 0.4 * r)) + amostra(p, vec2<f32>(-r, -0.4 * r));
+        // As outras duas leituras só na borda da sombra.
+        if dois <= 0.0 || dois >= 2.0 {
+            luz = dois * 0.5;
+        } else {
+            luz = (dois + amostra(p, vec2<f32>(-0.4 * r, r)) + amostra(p, vec2<f32>(0.4 * r, -r))) * 0.25;
+        }
+    } else {
+        luz = amostra(p, vec2<f32>(0.0));
     }
-    let borda = smoothstep(frame.shadow_distance * 0.75, frame.shadow_distance, length(pos.xz));
-    return mix(luz, 1.0, borda);
+    return mix(luz, 1.0, smoothstep(frame.shadow_distance * 0.75, frame.shadow_distance, distancia));
 }
 
 // A cor que o sol ganha ao atravessar vidro colorido ou água.
@@ -60,16 +77,22 @@ fn material(input: MaterialInput) -> Surface {
     var cor = input.albedo.rgb * luz_vanilla;
     var alfa = input.albedo.a * input.shaded_tint.a;
 
-    let fonte = block_light_color(input.position);
-    let tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
-    let coberto = nuvem_no_chao(input.position) * sombra_nuvens * smoothstep(0.55, 0.95, input.light.y) * dia();
-    let sol = sol_visivel(input.position, input.normal) * (1.0 - coberto);
+    var tocha = TOCHA_PADRAO;
+    if input.light.x > 0.02 {
+        let fonte = block_light_color(input.position);
+        tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
+    }
+    let claro_dia = dia();
+    var coberto = 0.0;
+    if input.light.y > 0.55 && claro_dia > 0.0 {
+        coberto = nuvem_no_chao(input.position) * sombra_nuvens * smoothstep(0.55, 0.95, input.light.y) * claro_dia;
+    }
+    let sol = sol_visivel(input.position, input.normal, input.light.y) * (1.0 - coberto);
     cor *= tom_da_luz(input.normal, input.light, sol, tocha) * (1.0 - coberto * 0.25);
-
     cor *= luz_indireta(input.normal, input.light, sol);
-    if !input.translucent {
+    if !input.translucent && sol > 0.001 && claro_dia > 0.01 && input.light.y > 0.3 {
         let filtro = filtro_do_sol(input.position, input.normal);
-        cor *= mix(vec3<f32>(1.0), filtro, sol * dia() * smoothstep(0.3, 0.8, input.light.y));
+        cor *= mix(vec3<f32>(1.0), filtro, sol * claro_dia * smoothstep(0.3, 0.8, input.light.y));
     }
 
     // Chuva: superfícies escurecem e o chão reflete o céu.

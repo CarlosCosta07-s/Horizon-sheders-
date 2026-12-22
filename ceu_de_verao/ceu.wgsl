@@ -20,10 +20,14 @@ fn ruido(p: vec3<f32>) -> f32 {
     return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
 }
 
-// Cor de uma face de nuvem: topo claro, lados pelo sol, base azulada.
-fn cor_nuvem(normal: vec3<f32>, altura: f32) -> vec3<f32> {
+// Quanta luz uma face de nuvem recebe: topo claro, lados pelo sol, base menos.
+fn luz_nuvem(normal: vec3<f32>, altura: f32) -> f32 {
     let ao_sol = max(dot(normal, frame.light_direction), 0.0);
-    let luz = clamp(0.22 + 0.48 * altura + 0.28 * max(normal.y, 0.0) + 0.32 * ao_sol - 0.18 * max(-normal.y, 0.0), 0.0, 1.0);
+    return clamp(0.22 + 0.48 * altura + 0.28 * max(normal.y, 0.0) + 0.32 * ao_sol - 0.18 * max(-normal.y, 0.0), 0.0, 1.0);
+}
+
+// A cor para essa luz, calculada uma vez por pixel depois de atravessar a grade.
+fn cor_nuvem(luz: f32) -> vec3<f32> {
     var c = mix(vec3<f32>(0.52, 0.66, 0.89), vec3<f32>(1.0, 0.98, 0.95), luz);
     let tarde = mix(vec3<f32>(0.52, 0.30, 0.60), vec3<f32>(1.0, 0.66, 0.62), luz);
     let escura = mix(vec3<f32>(0.07, 0.11, 0.26), vec3<f32>(0.23, 0.32, 0.55), luz);
@@ -65,12 +69,13 @@ fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
     var prox = vec2<f32>(t) + ((celula + step(vec2<f32>(0.0), dir)) * NUVEM_CELULA - inicio) / dir;
     var lado = vec3<f32>(0.0, -sign(dy), 0.0);
 
-    var soma = vec4<f32>(0.0);
+    var luz_soma = 0.0;
+    var opaco = 0.0;
     // Topo e face da célula anterior: entre duas nuvens coladas não há face nova.
     var topo_ant = 0.0;
     var face_ant = lado;
     for (var i = 0; i < 64; i++) {
-        if i >= passos || t >= fim || soma.a > 0.96 || t * horizontal > alcance {
+        if i >= passos || t >= fim || opaco > 0.96 || t * horizontal > alcance {
             break;
         }
         let sai = min(min(prox.x, prox.y), fim);
@@ -93,8 +98,9 @@ fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
                 face_ant = normal;
                 let altura = clamp((origem.y + dy * s0 - NUVEM_BASE) / (NUVEM_DEGRAU * 4.0), 0.0, 1.0);
                 let some = 1.0 - smoothstep(alcance * 0.6, alcance, s0 * horizontal);
-                let a = (1.0 - exp(-(s1 - s0) * 0.3)) * some * (1.0 - soma.a);
-                soma += vec4<f32>(cor_nuvem(normal, altura) * a, a);
+                let a = (1.0 - exp(-(s1 - s0) * 0.3)) * some * (1.0 - opaco);
+                luz_soma += luz_nuvem(normal, altura) * a;
+                opaco += a;
             }
         }
         topo_ant = topo;
@@ -110,7 +116,10 @@ fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
             lado = vec3<f32>(0.0, 0.0, -avanco.y);
         }
     }
-    return soma;
+    if opaco <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>(cor_nuvem(luz_soma / opaco) * opaco, opaco);
 }
 
 fn sky(input: SkyInput) -> vec4<f32> {

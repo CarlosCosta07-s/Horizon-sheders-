@@ -4,6 +4,11 @@ override ondas: bool = true;
 
 fn vertex(input: VertexInput) -> vec3<f32> {
     var p = input.position;
+    let m = input.material;
+    // A maioria dos blocos não se mexe: sai logo.
+    if input.fluid != 1u && (m < 10u || m > 12u) {
+        return p;
+    }
     let mundo = p + frame.camera_position;
     let t = frame.time;
 
@@ -16,8 +21,7 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         return p;
     }
 
-    let m = input.material;
-    if m < 10u || m > 12u || forca_vento <= 0.0 || frame.dimension != 0 {
+    if forca_vento <= 0.0 || frame.dimension != 0 {
         return p;
     }
     // Rajadas que atravessam o mundo, mais fortes na chuva.

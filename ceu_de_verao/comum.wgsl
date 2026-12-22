@@ -10,25 +10,18 @@ const NUVEM_BASE = 160.0;
 const NUVEM_CELULA = 16.0;
 const NUVEM_DEGRAU = 10.0;
 
-fn sorteio2(p: vec2<f32>) -> f32 {
-    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+// Quanto a célula passa do limiar: acima de 0 há nuvem. O ruído vem pronto do mapa.
+fn limiar_nuvem() -> f32 {
+    return 0.80 - nuvens * 0.42 - frame.rain * 0.18;
 }
 
-fn ruido2(p: vec2<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let a = mix(sorteio2(i), sorteio2(i + vec2<f32>(1.0, 0.0)), u.x);
-    let b = mix(sorteio2(i + vec2<f32>(0.0, 1.0)), sorteio2(i + vec2<f32>(1.0, 1.0)), u.x);
-    return mix(a, b, u.y);
-}
-
-// Quanto a célula passa do limiar: acima de 0 há nuvem.
 fn nuvem_massa(celula: vec2<f32>) -> f32 {
-    let n = ruido2(celula * 0.13) * 0.68 + ruido2(celula * 0.37) * 0.32;
-    return n - (0.80 - nuvens * 0.42 - frame.rain * 0.18);
+    return textureLoad(mapa_nuvens, vec2<i32>(celula) & vec2<i32>(255), 0).r - limiar_nuvem();
+}
+
+// A mesma nuvem, com borda suave, para a sombra no chão.
+fn nuvem_massa_suave(celula: vec2<f32>) -> f32 {
+    return textureSampleLevel(mapa_nuvens, mapa_nuvens_sampler, celula / 256.0, 0.0).r - limiar_nuvem();
 }
 
 // O vento: as nuvens andam 1,5 bloco por segundo.
@@ -74,14 +67,20 @@ fn gradiente_ceu(d: vec3<f32>) -> vec3<f32> {
 
 // Névoa: a do jogo, mais um leve ar azulado ao longe.
 fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
-    var alvo = frame.fog_color;
+    let ceu_aberto = frame.dimension == 0 && frame.eye_in == 0u;
     var f = vanilla_fog(pos);
-    if frame.dimension == 0 && frame.eye_in == 0u {
-        let dist = length(pos);
-        let dir = pos / max(dist, 0.001);
-        alvo = gradiente_ceu(vec3<f32>(dir.x, max(dir.y, 0.0), dir.z));
-        let ar = smoothstep(24.0, max(frame.render_distance, 64.0), dist) * neblina * 0.6 * luz_ceu;
+    if ceu_aberto {
+        let ar = smoothstep(24.0, max(frame.render_distance, 64.0), length(pos)) * neblina * 0.6 * luz_ceu;
         f = max(f, ar);
+    }
+    // Perto da câmera não há névoa: pula a conta do céu.
+    if f <= 0.002 {
+        return cor;
+    }
+    var alvo = frame.fog_color;
+    if ceu_aberto {
+        let dir = pos / max(length(pos), 0.001);
+        alvo = gradiente_ceu(vec3<f32>(dir.x, max(dir.y, 0.0), dir.z));
     }
     return mix(cor, alvo, f);
 }
@@ -137,3 +136,6 @@ fn luz_indireta(normal: vec3<f32>, luz: vec2<f32>, sol: f32) -> vec3<f32> {
     tom *= mix(vec3<f32>(1.0), quente, chao * fora * 0.7);
     return tom;
 }
+
+// Lê a cor das luzes ao redor apenas onde chega luz de bloco.
+const TOCHA_PADRAO = vec3<f32>(1.35, 0.96, 0.62);

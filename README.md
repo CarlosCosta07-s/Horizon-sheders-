@@ -8,7 +8,7 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.2.0.hshader`.
+1. Baixe `ceu_de_verao-1.3.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -34,6 +34,8 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 
 - Sem passes de pós-processamento, então o TAA e o upscaling do jogo continuam funcionando.
 - Céu desenhado em metade da resolução.
+- Desenho das nuvens pré-calculado em `mapa_nuvens.png`.
+- Névoa, luz colorida e sombras só são calculadas nos pontos onde fazem diferença.
 - Sombras de alcance curto por padrão, com opção de desligar.
 - Não usa os dados de sombreamento por face, que gastam mais memória.
 
