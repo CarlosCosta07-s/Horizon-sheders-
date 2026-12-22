@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.5.0"
+version = "1.6.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -36,7 +36,7 @@ name = "Chuva e neve"
 
 [[resource]]
 name = "bioma"
-buffer = 64
+buffer = 48
 element = "vec4<f32>"
 keep = "view"
 
@@ -345,6 +345,15 @@ name = "Partículas dos biomas"
 type = "bool"
 default = true
 
+[[options]]
+id = "nevoa_bioma"
+name = "Névoa dos biomas"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
 [[textures]]
 id = "mapa_estrelas"
 file = "mapa_estrelas.png"
@@ -427,9 +436,6 @@ sprites = ["block/tall_grass_top", "block/large_fern_top", "block/rose_bush_top"
 id = 13
 sprites = ["block/grass_block_top"]
 
-[[materials]]
-id = 14
-sprites = ["block/fire_0", "block/fire_1", "block/campfire_fire"]
 
 [[biomes]]
 key = 1
@@ -440,20 +446,40 @@ key = 2
 biomes = ["*badlands"]
 
 [[biomes]]
+key = 21
+biomes = ["windswept_savanna"]
+
+[[biomes]]
 key = 3
 biomes = ["*savanna*"]
+
+[[biomes]]
+key = 22
+biomes = ["bamboo_jungle"]
 
 [[biomes]]
 key = 4
 biomes = ["*jungle*"]
 
 [[biomes]]
+key = 23
+biomes = ["mangrove_swamp"]
+
+[[biomes]]
 key = 5
 biomes = ["*swamp"]
 
 [[biomes]]
+key = 24
+biomes = ["ice_spikes", "frozen_peaks", "jagged_peaks"]
+
+[[biomes]]
 key = 6
-biomes = ["snowy_*", "frozen_*", "ice_spikes", "grove", "jagged_peaks"]
+biomes = ["snowy_*", "frozen_*", "grove"]
+
+[[biomes]]
+key = 25
+biomes = ["old_growth_*_taiga"]
 
 [[biomes]]
 key = 7
@@ -461,15 +487,31 @@ biomes = ["*taiga"]
 
 [[biomes]]
 key = 8
-biomes = ["dark_forest", "pale_garden"]
+biomes = ["dark_forest"]
+
+[[biomes]]
+key = 26
+biomes = ["pale_garden"]
 
 [[biomes]]
 key = 9
 biomes = ["cherry_grove"]
 
 [[biomes]]
+key = 27
+biomes = ["deep_*ocean"]
+
+[[biomes]]
+key = 28
+biomes = ["warm_ocean", "lukewarm_ocean"]
+
+[[biomes]]
 key = 10
 biomes = ["*ocean", "beach", "stony_shore"]
+
+[[biomes]]
+key = 29
+biomes = ["river"]
 
 [[biomes]]
 key = 11
@@ -478,6 +520,22 @@ biomes = ["mushroom_fields"]
 [[biomes]]
 key = 12
 biomes = ["flower_forest", "meadow", "sunflower_plains"]
+
+[[biomes]]
+key = 30
+biomes = ["birch_forest", "old_growth_birch_forest"]
+
+[[biomes]]
+key = 31
+biomes = ["forest", "windswept_forest"]
+
+[[biomes]]
+key = 32
+biomes = ["plains"]
+
+[[biomes]]
+key = 33
+biomes = ["windswept_*", "stony_peaks"]
 
 [[biomes]]
 key = 13
@@ -510,3 +568,11 @@ biomes = ["deep_dark"]
 [[biomes]]
 key = 20
 biomes = ["lush_caves"]
+
+[[biomes]]
+key = 34
+biomes = ["dripstone_caves"]
+
+[[biomes]]
+key = 35
+biomes = ["sulfur_caves"]

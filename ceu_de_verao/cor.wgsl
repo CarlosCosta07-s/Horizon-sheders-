@@ -59,13 +59,21 @@ fn tipo_do_bioma() -> u32 {
     switch frame.biome_key {
         case 1u: { return 3u; }
         case 2u: { return 3u; }
+        case 21u: { return 3u; }
+        case 22u: { return 10u; }
         case 4u: { return 1u; }
+        case 23u: { return 1u; }
         case 5u: { return 1u; }
+        case 24u: { return 2u; }
         case 6u: { return 2u; }
+        case 25u: { return 9u; }
         case 8u: { return 9u; }
+        case 26u: { return 9u; }
         case 9u: { return 4u; }
         case 11u: { return 5u; }
         case 12u: { return 4u; }
+        case 30u: { return 12u; }
+        case 31u: { return 10u; }
         case 13u: { return 7u; }
         case 14u: { return 5u; }
         case 15u: { return 8u; }
@@ -74,6 +82,8 @@ fn tipo_do_bioma() -> u32 {
         case 18u: { return 9u; }
         case 19u: { return 8u; }
         case 20u: { return 1u; }
+        case 34u: { return 11u; }
+        case 35u: { return 13u; }
         default: { return 0u; }
     }
 }
@@ -90,6 +100,10 @@ fn visual_da_particula(tipo: u32) -> array<vec4<f32>, 2> {
         case 7u: { return array<vec4<f32>, 2>(vec4<f32>(1.00, 0.45, 0.10, 0.070), vec4<f32>(0.05, 0.30, 0.0, 0.0)); }
         case 8u: { return array<vec4<f32>, 2>(vec4<f32>(0.40, 0.85, 1.00, 0.035), vec4<f32>(0.02, 0.12, 0.0, 0.0)); }
         case 9u: { return array<vec4<f32>, 2>(vec4<f32>(0.80, 0.72, 0.95, 0.050), vec4<f32>(0.03, -0.04, 0.0, 0.0)); }
+        case 10u: { return array<vec4<f32>, 2>(vec4<f32>(0.42, 0.78, 0.28, 0.035), vec4<f32>(0.14, -0.20, 0.0, 0.0)); }
+        case 11u: { return array<vec4<f32>, 2>(vec4<f32>(0.62, 0.78, 0.95, 0.025), vec4<f32>(0.00, -1.10, 0.0, 0.0)); }
+        case 12u: { return array<vec4<f32>, 2>(vec4<f32>(0.95, 0.80, 0.28, 0.035), vec4<f32>(0.12, -0.18, 0.0, 0.0)); }
+        case 13u: { return array<vec4<f32>, 2>(vec4<f32>(0.88, 0.90, 0.20, 0.060), vec4<f32>(0.03, 0.14, 0.0, 0.0)); }
         default: { return array<vec4<f32>, 2>(vec4<f32>(0.0), vec4<f32>(0.0)); }
     }
 }
@@ -103,7 +117,7 @@ fn particulas_bioma(uv: vec2<f32>) -> vec4<f32> {
     }
     var abrigo = 1.0;
     // Ao ar livre no mundo normal; as cavernas especiais têm as suas.
-    if frame.dimension == 0 && frame.biome_key != 19u && frame.biome_key != 20u {
+    if frame.dimension == 0 && frame.biome_key != 19u && frame.biome_key != 20u && frame.biome_key != 34u && frame.biome_key != 35u {
         abrigo = smoothstep(0.65, 0.95, frame.eye_light_smooth.y);
     }
     // Vagalumes só quando escurece.
@@ -127,6 +141,10 @@ fn particulas_bioma(uv: vec2<f32>) -> vec4<f32> {
         + vec2<f32>(sin(frame.time * 1.3 + k * 6.28), cos(frame.time * 0.9 + k * 9.0)) * 0.18;
     let q = abs(p - celula - centro);
     var forma = 1.0 - step(0.035 + 0.035 * k, max(q.x, q.y));
+    // Gotas são riscos em pé.
+    if tipo == 11u {
+        forma = 1.0 - step(0.015, q.x) - step(0.16, q.y);
+    }
     if tipo == 3u {
         forma = 1.0 - step(0.02, q.y) - step(0.14, q.x);
     }

@@ -48,6 +48,13 @@ fn crepusculo() -> f32 {
 override atmosfera: f32 = 1.0;
 var<private> clima_ceu: vec4<f32>;
 var<private> clima_nevoa: vec4<f32>;
+var<private> clima_extra: vec4<f32>;
+override nevoa_bioma: f32 = 1.0;
+
+// 1 logo depois do amanhecer: a névoa da manhã.
+fn manha() -> f32 {
+    return amanhecer() * (1.0 - smoothstep(0.08, 0.42, frame.sun_direction.y)) * smoothstep(-0.15, 0.0, frame.sun_direction.y);
+}
 
 // Muda o matiz sem mudar a claridade, para valer de dia e de noite.
 fn tingir(c: vec3<f32>, tom: vec3<f32>, forca: f32) -> vec3<f32> {
@@ -123,10 +130,12 @@ fn rajada(xz: vec2<f32>) -> f32 {
 fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
     let ceu_aberto = frame.dimension == 0 && frame.eye_in == 0u;
     var f = vanilla_fog(pos);
-    // Névoa do bioma: ao ar livre no mundo normal, sempre no Nether e no End.
-    let abrigo = select(1.0, luz_ceu, frame.dimension == 0);
+    // Névoa do bioma: ao ar livre no mundo normal, sempre no Nether, no End e nas cavernas especiais.
+    let abrigo = select(1.0, luz_ceu, frame.dimension == 0 && clima_nevoa.a < 0.45);
     if frame.eye_in == 0u {
-        let denso = smoothstep(8.0, 96.0, length(pos)) * clima_nevoa.a * atmosfera * 0.55 * max(abrigo, select(0.0, 0.5, clima_nevoa.a > 0.5));
+        let cedo = select(0.0, manha() * clima_extra.w, frame.dimension == 0) * luz_ceu;
+        let inicio = mix(clima_extra.z, 4.0, cedo);
+        let denso = smoothstep(inicio, inicio + 80.0, length(pos)) * min((clima_nevoa.a * abrigo + cedo * 0.45) * nevoa_bioma, 0.92);
         f = max(f, denso);
     }
     if ceu_aberto {
@@ -142,8 +151,9 @@ fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
         let dir = pos / max(length(pos), 0.001);
         alvo = gradiente_ceu(vec3<f32>(dir.x, max(dir.y, 0.0), dir.z));
         alvo = tingir(alvo, clima_nevoa.rgb, clima_nevoa.a);
+        alvo = mix(alvo, lin(vec3<f32>(0.95, 0.87, 0.82)), manha() * clima_extra.w * 0.5);
     } else if frame.eye_in == 0u {
-        alvo = tingir(alvo, clima_nevoa.rgb, clima_nevoa.a);
+        alvo = tingir(alvo, clima_nevoa.rgb, clima_nevoa.a * 1.3);
     }
     return mix(cor, alvo, f);
 }

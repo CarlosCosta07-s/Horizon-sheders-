@@ -8,7 +8,7 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.5.0.hshader`.
+1. Baixe `ceu_de_verao-1.6.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -66,21 +66,24 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 
 ## Atmosfera de cada bioma
 
-| Bioma | O que muda |
-| --- | --- |
-| Deserto e badlands | Horizonte quente, poeira, areia ao vento (no deserto) |
-| Savana | Tom alaranjado |
-| Selva e pântano | Ar esverdeado, névoa e vagalumes ao escurecer |
-| Neve e picos gelados | Ar azul, fogo frio, neve cintilante e aurora à noite |
-| Taiga, oceano e praia | Ar mais frio ou mais azul |
-| Floresta escura | Céu fechado, névoa cinza, fogo roxo |
-| Cerejeiras, campos floridos | Céu rosado e pétalas |
-| Ilha de cogumelos | Céu lilás e esporos |
-| Nether | Névoa, fogo e partículas próprias em cada um dos 5 biomas |
-| End | Névoa roxa e fogo violeta |
-| Cavernas exuberantes e deep dark | Vagalumes verdes ou almas azuis |
+A névoa, o tom do céu e as partículas mudam com o bioma, em transição de alguns segundos.
 
-A mudança entre biomas leva alguns segundos.
+| Bioma | Névoa | Partículas |
+| --- | --- | --- |
+| Planícies | Bem leve, mais forte de manhã | |
+| Floresta, bétulas, bambuzal | Verde ou dourada, com névoa da manhã | Folhas |
+| Taiga e taiga antiga | Azul-acinzentada, fechada na antiga | |
+| Floresta escura e jardim pálido | Cinza e densa | Pontos pálidos |
+| Pântano e mangue | Densa e esverdeada | Vagalumes |
+| Selva | Úmida | Vagalumes |
+| Deserto, badlands, savana | Poeira quente | Areia no deserto e na savana ventosa |
+| Neve e picos | Branca azulada, com aurora à noite | Neve cintilante |
+| Oceanos, praia, rio | Azul; o rio enevoa de manhã | |
+| Montanhas ventosas | Cinza fria | |
+| Cerejeiras, campos floridos | Rosada ou clara | Pétalas |
+| Cogumelos | Lilás | Esporos |
+| Cavernas (pingentes, exuberantes, deep dark, enxofre) | Própria de cada uma | Gotas, vagalumes, almas, pó amarelo |
+| Nether (5 biomas) e End | Própria de cada um | Brasas, esporos, almas, cinzas |
 
 ## Janelas acesas
 

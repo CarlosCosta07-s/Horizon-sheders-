@@ -3,6 +3,7 @@ override luz_colorida: f32 = 1.0;
 fn entity(input: EntityInput) -> Surface {
     clima_ceu = bioma[0];
     clima_nevoa = bioma[1];
+    clima_extra = bioma[2];
     let base = input.albedo.rgb * input.tint.rgb * input.shade;
     let gama = vec3<f32>(1.0 / 2.2);
     let piscando = pow(mix(pow(base, gama), pow(input.overlay.rgb, gama), input.overlay.a), vec3<f32>(2.2));

@@ -227,6 +227,7 @@ fn aurora_boreal(d: vec3<f32>) -> vec3<f32> {
 fn sky(input: SkyInput) -> vec4<f32> {
     clima_ceu = bioma[0];
     clima_nevoa = bioma[1];
+    clima_extra = bioma[2];
     let d = input.direction;
     var c = gradiente_ceu(d);
     let noite = 1.0 - dia();
@@ -243,8 +244,8 @@ fn sky(input: SkyInput) -> vec4<f32> {
             brilho += meteoros(d);
         }
         c += brilho * escuro * smoothstep(0.0, 0.18, d.y);
-        if aurora && bioma[3].x > 0.01 {
-            c += aurora_boreal(d) * escuro * bioma[3].x * atmosfera;
+        if aurora && clima_extra.x > 0.01 {
+            c += aurora_boreal(d) * escuro * clima_extra.x * atmosfera;
         }
     }
 
@@ -267,6 +268,14 @@ fn sky(input: SkyInput) -> vec4<f32> {
     if riscos_vento > 0.0 && frame.dimension == 0 && d.y > 0.02 && d.y < 0.34 {
         let f = fiapos(d) * riscos_vento * (0.16 + 0.12 * frame.rain);
         c = mix(c, lin(vec3<f32>(0.95, 0.97, 1.0)) * max(dia(), 0.15), f);
+    }
+
+    // A névoa do bioma também cobre o horizonte.
+    if frame.dimension == 0 {
+        let baixo = 1.0 - smoothstep(0.0, 0.3, d.y);
+        let cedo = manha() * clima_extra.w;
+        c = tingir(c, clima_nevoa.rgb, clima_nevoa.a * baixo * nevoa_bioma);
+        c = mix(c, lin(vec3<f32>(0.95, 0.87, 0.82)), cedo * baixo * 0.5 * min(nevoa_bioma, 1.0));
     }
 
     // Embaixo d'água ou com cegueira, usa a cor do jogo.
