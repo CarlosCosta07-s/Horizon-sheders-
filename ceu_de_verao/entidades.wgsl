@@ -1,4 +1,5 @@
 // Mobs, jogadores, baús e itens: a mesma luz dos blocos.
+override luz_colorida: f32 = 1.0;
 fn entity(input: EntityInput) -> Surface {
     let base = input.albedo.rgb * input.tint.rgb * input.shade;
     let gama = vec3<f32>(1.0 / 2.2);
@@ -11,7 +12,10 @@ fn entity(input: EntityInput) -> Surface {
             let p = shadow_position(input.position + input.normal * max(frame.shadow_center_texel * 2.0, 0.08));
             sol = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
         }
-        cor *= tom_da_luz(input.normal, input.light, sol);
+        let fonte = block_light_color(input.position);
+        let tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
+        cor *= tom_da_luz(input.normal, input.light, sol, tocha);
+        cor += piscando * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);
     }
     if input.kind != 3u {
         cor = aplicar_neblina(cor, input.position, input.light.y);

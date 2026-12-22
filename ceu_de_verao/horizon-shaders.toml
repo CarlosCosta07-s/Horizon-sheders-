@@ -1,9 +1,9 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.0.0"
+version = "1.1.0"
 api = "0.2"
-description = "Céu azul de anime, nuvens pintadas, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
+description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
 license = "MIT"
 shared = ["comum.wgsl"]
@@ -52,18 +52,20 @@ step = 0.1
 [[options]]
 id = "nuvens"
 name = "Quantidade de nuvens"
-description = "Nuvens pintadas do shader. 0 desliga e deixa o céu mais leve."
+description = "0 desliga e deixa o céu mais leve."
 type = "float"
-default = 0.55
+default = 0.5
 min = 0.0
 max = 1.0
 step = 0.05
 
 [[options]]
-id = "nuvens_pixel"
-name = "Nuvens em pixel art"
-type = "bool"
-default = true
+id = "qualidade_nuvens"
+name = "Alcance das nuvens"
+description = "Baixo é o mais leve."
+type = "choice"
+values = ["Baixo", "Médio", "Alto"]
+default = "Médio"
 
 [[options]]
 id = "nuvens_mc"
@@ -130,5 +132,86 @@ name = "Sombras de mobs (com sombras)"
 type = "bool"
 default = false
 
+[[options]]
+id = "sombra_nuvens"
+name = "Sombra das nuvens no chão"
+description = "Acompanha as nuvens que passam."
+type = "float"
+default = 0.6
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "luz_colorida"
+name = "Luz colorida ao redor"
+description = "Tochas, lava, fogo das almas e itens na mão."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "tremulacao"
+name = "Tremulação das chamas"
+description = "0 deixa a luz parada."
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "adaptacao"
+name = "Adaptação dos olhos"
+description = "Clareia devagar em cavernas."
+type = "float"
+default = 0.6
+min = 0.0
+max = 1.0
+step = 0.1
+
 [budget]
-gpu_ms = 1.5
+gpu_ms = 3.0
+
+[[lights]]
+color = [1.0, 0.62, 0.28]
+blocks = ["torch", "wall_torch", "lantern", "campfire", "fire", "jack_o_lantern"]
+
+[[lights]]
+color = [1.0, 0.4, 0.1]
+blocks = ["lava", "magma_block"]
+
+[[lights]]
+color = [0.25, 0.75, 1.0]
+blocks = ["soul_*"]
+
+[[lights]]
+color = [1.0, 0.15, 0.08]
+blocks = ["redstone_torch", "redstone_wall_torch", "redstone_ore", "deepslate_redstone_ore"]
+
+[[lights]]
+color = [1.0, 0.85, 0.5]
+blocks = ["glowstone", "shroomlight", "redstone_lamp", "ochre_froglight"]
+
+[[lights]]
+color = [0.45, 0.85, 0.9]
+blocks = ["sea_lantern", "beacon", "conduit", "sea_pickle"]
+
+[[lights]]
+color = [0.65, 0.3, 1.0]
+blocks = ["nether_portal", "amethyst_cluster", "crying_obsidian", "pearlescent_froglight", "respawn_anchor"]
+
+[[lights]]
+color = [0.45, 1.0, 0.5]
+blocks = ["verdant_froglight"]
+
+[[lights]]
+color = [0.85, 0.75, 1.0]
+blocks = ["end_rod"]
+
+[[particle_lights]]
+particles = ["firefly"]
+color = [0.8, 0.9, 0.4]
+reach = 4.0

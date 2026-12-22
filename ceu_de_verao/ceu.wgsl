@@ -1,6 +1,5 @@
 // Céu, nuvens pintadas, rastro de avião e estrelas. Desenhado em metade da resolução.
-override nuvens: f32 = 0.55;
-override nuvens_pixel: bool = true;
+override qualidade_nuvens: u32 = 1u;
 override nuvens_mc: bool = false;
 override rastro_aviao: bool = true;
 
@@ -21,12 +20,97 @@ fn ruido(p: vec3<f32>) -> f32 {
     return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
 }
 
-// Densidade de cúmulos: grandes perto do horizonte, céu limpo no alto.
-fn massa(d: vec3<f32>) -> f32 {
-    let p = d * vec3<f32>(2.6, 4.2, 2.6) + vec3<f32>(frame.time * 0.006, 0.0, 0.0);
-    let n = ruido(p) * 0.6 + ruido(p * 2.6) * 0.27 + ruido(p * 6.7) * 0.13;
-    let faixa = smoothstep(-0.02, 0.05, d.y) * (1.0 - smoothstep(0.14, 0.56, d.y));
-    return n + faixa * 0.36 - 0.32 + (nuvens - 0.55) * 0.4 + frame.rain * 0.15;
+// Cor de uma face de nuvem: topo claro, lados pelo sol, base azulada.
+fn cor_nuvem(normal: vec3<f32>, altura: f32) -> vec3<f32> {
+    let ao_sol = max(dot(normal, frame.light_direction), 0.0);
+    let luz = clamp(0.22 + 0.48 * altura + 0.28 * max(normal.y, 0.0) + 0.32 * ao_sol - 0.18 * max(-normal.y, 0.0), 0.0, 1.0);
+    var c = mix(vec3<f32>(0.52, 0.66, 0.89), vec3<f32>(1.0, 0.98, 0.95), luz);
+    let tarde = mix(vec3<f32>(0.52, 0.30, 0.60), vec3<f32>(1.0, 0.66, 0.62), luz);
+    let escura = mix(vec3<f32>(0.07, 0.11, 0.26), vec3<f32>(0.23, 0.32, 0.55), luz);
+    c = mix(escura, c, dia());
+    c = mix(c, tarde, crepusculo());
+    c = mix(c, vec3<f32>(0.30 + 0.25 * luz) * max(dia(), 0.25), frame.rain);
+    return lin(c);
+}
+
+// Atravessa a grade célula por célula. rgb já multiplicado por a.
+fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
+    var passos = 40;
+    if qualidade_nuvens == 0u {
+        passos = 24;
+    }
+    if qualidade_nuvens == 2u {
+        passos = 64;
+    }
+    let alcance = f32(passos) * NUVEM_CELULA * 0.8;
+
+    let origem = frame.camera_position + vec3<f32>(vento().x, 0.0, vento().y);
+    let dy = select(d.y, 0.0001, abs(d.y) < 0.0001);
+    let ta = (NUVEM_BASE - origem.y) / dy;
+    let tb = (NUVEM_BASE + NUVEM_DEGRAU * 4.0 - origem.y) / dy;
+    var t = max(min(ta, tb), 0.0);
+    let fim = max(ta, tb);
+    let horizontal = max(length(d.xz), 0.0001);
+    if fim <= t || t * horizontal > alcance {
+        return vec4<f32>(0.0);
+    }
+
+    let dx = select(d.x, 0.0001, abs(d.x) < 0.0001);
+    let dz = select(d.z, 0.0001, abs(d.z) < 0.0001);
+    let dir = vec2<f32>(dx, dz);
+    let inicio = origem.xz + dir * t;
+    var celula = floor(inicio / NUVEM_CELULA);
+    let avanco = sign(dir);
+    let delta = NUVEM_CELULA / abs(dir);
+    var prox = vec2<f32>(t) + ((celula + step(vec2<f32>(0.0), dir)) * NUVEM_CELULA - inicio) / dir;
+    var lado = vec3<f32>(0.0, -sign(dy), 0.0);
+
+    var soma = vec4<f32>(0.0);
+    // Topo e face da célula anterior: entre duas nuvens coladas não há face nova.
+    var topo_ant = 0.0;
+    var face_ant = lado;
+    for (var i = 0; i < 64; i++) {
+        if i >= passos || t >= fim || soma.a > 0.96 || t * horizontal > alcance {
+            break;
+        }
+        let sai = min(min(prox.x, prox.y), fim);
+        let massa = nuvem_massa(celula);
+        var topo = 0.0;
+        if massa > 0.0 {
+            let degraus = 1.0 + floor(clamp(massa * 16.0, 0.0, 3.0));
+            let ya = (NUVEM_BASE - origem.y) / dy;
+            let yb = (NUVEM_BASE + degraus * NUVEM_DEGRAU - origem.y) / dy;
+            topo = NUVEM_BASE + degraus * NUVEM_DEGRAU;
+            let s0 = max(t, min(ya, yb));
+            let s1 = min(sai, max(ya, yb));
+            if s1 > s0 {
+                var normal = lado;
+                if s0 > t + 0.001 {
+                    normal = vec3<f32>(0.0, -sign(dy), 0.0);
+                } else if origem.y + dy * s0 < topo_ant {
+                    normal = face_ant;
+                }
+                face_ant = normal;
+                let altura = clamp((origem.y + dy * s0 - NUVEM_BASE) / (NUVEM_DEGRAU * 4.0), 0.0, 1.0);
+                let some = 1.0 - smoothstep(alcance * 0.6, alcance, s0 * horizontal);
+                let a = (1.0 - exp(-(s1 - s0) * 0.3)) * some * (1.0 - soma.a);
+                soma += vec4<f32>(cor_nuvem(normal, altura) * a, a);
+            }
+        }
+        topo_ant = topo;
+        if prox.x < prox.y {
+            celula.x += avanco.x;
+            t = prox.x;
+            prox.x += delta.x;
+            lado = vec3<f32>(-avanco.x, 0.0, 0.0);
+        } else {
+            celula.y += avanco.y;
+            t = prox.y;
+            prox.y += delta.y;
+            lado = vec3<f32>(0.0, 0.0, -avanco.y);
+        }
+    }
+    return soma;
 }
 
 fn sky(input: SkyInput) -> vec4<f32> {
@@ -55,24 +139,10 @@ fn sky(input: SkyInput) -> vec4<f32> {
         c = mix(c, lin(vec3<f32>(0.95, 0.96, 1.0)), max(linha, aviao) * max(dia(), crepusculo()) * (1.0 - frame.rain));
     }
 
-    if !nuvens_mc && nuvens > 0.0 && d.y > -0.02 && d.y < 0.6 {
-        var v = d;
-        if nuvens_pixel {
-            v = normalize((floor(d * 110.0) + 0.5) / 110.0);
-        }
-        let m = massa(v);
-        let cobre = smoothstep(0.50, select(0.57, 0.52, nuvens_pixel), m);
-        if cobre > 0.0 {
-            // Uma segunda leitura um pouco acima diz se é topo (claro) ou base (azulada).
-            let topo = clamp((m - massa(normalize(v + vec3<f32>(0.0, 0.07, 0.0)))) * 7.0 + 0.35, 0.0, 1.0);
-            var luz = mix(vec3<f32>(0.55, 0.70, 0.91), vec3<f32>(0.99, 0.98, 0.96), smoothstep(0.15, 0.65, topo));
-            let tarde = mix(vec3<f32>(0.56, 0.32, 0.60), vec3<f32>(1.0, 0.62, 0.62), smoothstep(0.15, 0.65, topo));
-            let escura = mix(vec3<f32>(0.07, 0.12, 0.28), vec3<f32>(0.20, 0.29, 0.50), topo);
-            luz = mix(escura, luz, dia());
-            luz = mix(luz, tarde, crepusculo());
-            luz = mix(luz, vec3<f32>(0.42, 0.45, 0.50) * max(dia(), 0.25), frame.rain);
-            c = mix(c, lin(luz), cobre * smoothstep(-0.02, 0.04, d.y));
-        }
+    if !nuvens_mc && nuvens > 0.0 && frame.dimension == 0 {
+        let n = nuvens_volume(d);
+        // O raio ilumina as nuvens.
+        c = c * (1.0 - n.a) + n.rgb * (1.0 + frame.lightning.w * 1.5);
     }
 
     // Embaixo d'água ou com cegueira, usa a cor do jogo.

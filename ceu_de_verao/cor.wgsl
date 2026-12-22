@@ -1,9 +1,13 @@
 // Cor final. Não lê pixels vizinhos, então o TAA com upscaling do jogo continua funcionando.
 override saturacao: f32 = 1.15;
 override vinheta: bool = true;
+override adaptacao: f32 = 0.6;
 
 fn tonemap(input: TonemapInput) -> vec3<f32> {
-    var g = pow(input.color, vec3<f32>(1.0 / 2.2));
+    // Os olhos se adaptam: clareia devagar em cavernas e à noite.
+    let claro = max(frame.eye_light_smooth.y * dia(), frame.eye_light_smooth.x);
+    let exposicao = 1.0 + (1.0 - claro) * 0.3 * adaptacao;
+    var g = pow(input.color * exposicao, vec3<f32>(1.0 / 2.2));
     // Segura o branco sem estourar.
     let sobra = max(g - 0.8, vec3<f32>(0.0));
     g = min(g, vec3<f32>(0.8)) + sobra / (1.0 + sobra * 5.0);

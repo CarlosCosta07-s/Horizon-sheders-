@@ -1,6 +1,22 @@
 // Blocos: luz quente e sombra fria, janelas acesas e água refletindo o céu.
 override agua_bonita: bool = true;
 override janelas: f32 = 1.0;
+override luz_colorida: f32 = 1.0;
+override sombra_nuvens: f32 = 0.6;
+
+// 0 ao sol, 1 debaixo de uma nuvem: segue as nuvens do céu.
+fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
+    if sombra_nuvens <= 0.0 || nuvens <= 0.0 || frame.dimension != 0 || frame.light_direction.y < 0.12 {
+        return 0.0;
+    }
+    let mundo = pos + frame.camera_position;
+    if mundo.y >= NUVEM_BASE {
+        return 0.0;
+    }
+    let t = (NUVEM_BASE + 4.0 - mundo.y) / frame.light_direction.y;
+    let ponto = mundo.xz + frame.light_direction.xz * t + vento();
+    return smoothstep(-0.03, 0.05, nuvem_massa(ponto / NUVEM_CELULA - 0.5));
+}
 
 fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>) -> f32 {
     if !sombras || frame.has_shadow == 0u {
@@ -17,7 +33,14 @@ fn material(input: MaterialInput) -> Surface {
     var cor = input.albedo.rgb * luz_vanilla;
     var alfa = input.albedo.a * input.shaded_tint.a;
 
-    cor *= tom_da_luz(input.normal, input.light, sol_visivel(input.position, input.normal));
+    let fonte = block_light_color(input.position);
+    let tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
+    let coberto = nuvem_no_chao(input.position) * sombra_nuvens * smoothstep(0.55, 0.95, input.light.y) * dia();
+    let sol = sol_visivel(input.position, input.normal) * (1.0 - coberto);
+    cor *= tom_da_luz(input.normal, input.light, sol, tocha) * (1.0 - coberto * 0.25);
+
+    // Itens brilhantes na mão ou no chão, partículas e raios.
+    cor += input.albedo.rgb * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);
 
     // Vidro iluminado por dentro à noite.
     if (input.tags & 1u) != 0u {

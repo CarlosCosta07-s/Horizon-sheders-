@@ -2,6 +2,39 @@
 override neblina: f32 = 0.35;
 override luz_quente: f32 = 0.8;
 override sombras: bool = false;
+override tremulacao: f32 = 1.0;
+override nuvens: f32 = 0.5;
+
+// Grade das nuvens, em blocos.
+const NUVEM_BASE = 160.0;
+const NUVEM_CELULA = 16.0;
+const NUVEM_DEGRAU = 10.0;
+
+fn sorteio2(p: vec2<f32>) -> f32 {
+    var q = fract(vec3<f32>(p.x, p.y, p.x) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn ruido2(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = mix(sorteio2(i), sorteio2(i + vec2<f32>(1.0, 0.0)), u.x);
+    let b = mix(sorteio2(i + vec2<f32>(0.0, 1.0)), sorteio2(i + vec2<f32>(1.0, 1.0)), u.x);
+    return mix(a, b, u.y);
+}
+
+// Quanto a célula passa do limiar: acima de 0 há nuvem.
+fn nuvem_massa(celula: vec2<f32>) -> f32 {
+    let n = ruido2(celula * 0.13) * 0.68 + ruido2(celula * 0.37) * 0.32;
+    return n - (0.80 - nuvens * 0.42 - frame.rain * 0.18);
+}
+
+// O vento: as nuvens andam 1,5 bloco por segundo.
+fn vento() -> vec2<f32> {
+    return vec2<f32>(frame.time * 1.5, 0.0);
+}
 
 fn lin(c: vec3<f32>) -> vec3<f32> {
     return pow(c, vec3<f32>(2.2));
@@ -53,22 +86,40 @@ fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
     return mix(cor, alvo, f);
 }
 
-// Sol (ou lua) quente de um lado, sombra azul do outro. Sem mapa de sombras quando a opção está desligada.
-fn tom_da_luz(normal: vec3<f32>, luz: vec2<f32>, sol: f32) -> vec3<f32> {
-    if frame.dimension != 0 {
-        return vec3<f32>(1.0);
-    }
+// Sol (ou lua) quente de um lado, sombra azul do outro. `tocha_cor` vem das luzes ao redor.
+fn tom_da_luz(normal: vec3<f32>, luz: vec2<f32>, sol: f32, tocha_cor: vec3<f32>) -> vec3<f32> {
     let exposto = smoothstep(0.55, 0.95, luz.y);
-    let de_frente = smoothstep(-0.05, 0.55, dot(normal, frame.light_direction)) * sol;
-
-    let sol_dia = mix(vec3<f32>(1.22, 1.08, 0.86), vec3<f32>(1.55, 0.88, 0.55), crepusculo());
-    let sombra_dia = mix(vec3<f32>(0.70, 0.80, 1.08), vec3<f32>(0.66, 0.55, 0.98), crepusculo());
-    let luar = mix(vec3<f32>(0.62, 0.74, 1.15), vec3<f32>(0.85, 0.98, 1.35), de_frente);
-    var tom = mix(luar, mix(sombra_dia, sol_dia, de_frente), max(dia(), crepusculo()));
-    tom = mix(vec3<f32>(1.0), tom, exposto * (1.0 - frame.rain * 0.8));
-
-    // Tochas e lâmpadas: laranja onde o sol não chega.
+    var tom = vec3<f32>(1.0);
+    if frame.dimension == 0 {
+        let de_frente = smoothstep(-0.05, 0.55, dot(normal, frame.light_direction)) * sol;
+        let sol_dia = mix(vec3<f32>(1.22, 1.08, 0.86), vec3<f32>(1.55, 0.88, 0.55), crepusculo());
+        let sombra_dia = mix(vec3<f32>(0.70, 0.80, 1.08), vec3<f32>(0.66, 0.55, 0.98), crepusculo());
+        let luar = mix(vec3<f32>(0.62, 0.74, 1.15), vec3<f32>(0.85, 0.98, 1.35), de_frente);
+        tom = mix(luar, mix(sombra_dia, sol_dia, de_frente), max(dia(), crepusculo()));
+        tom = mix(vec3<f32>(1.0), tom, exposto * (1.0 - frame.rain * 0.8));
+    }
+    // A cor da fonte de luz por perto (tocha laranja, fogo das almas azul...).
     let tocha = luz.x * luz.x * (1.0 - exposto * dia());
-    tom = mix(tom, vec3<f32>(1.35, 0.96, 0.62), tocha);
+    tom = mix(tom, tocha_cor, tocha);
     return mix(vec3<f32>(1.0), tom, luz_quente);
+}
+
+// Cor da luz de bloco ao redor: laranja se nenhuma fonte conhecida alcança.
+fn cor_tocha(fonte: vec4<f32>, pos: vec3<f32>) -> vec3<f32> {
+    let forte = fonte.rgb / max(max(fonte.r, max(fonte.g, fonte.b)), 0.001);
+    let cor = mix(vec3<f32>(1.35, 0.96, 0.62), forte * 1.45 + 0.12, clamp(fonte.a * 1.5, 0.0, 1.0));
+    // Tremulação suave de chama.
+    let mundo = pos + frame.camera_position;
+    let t = frame.time;
+    let chama = sin(t * 9.0 + mundo.x * 0.7) * sin(t * 5.3 + mundo.z * 0.9 + mundo.y);
+    return cor * (1.0 + chama * 0.07 * tremulacao);
+}
+
+// Clarão do raio mais próximo.
+fn clarao(pos: vec3<f32>) -> vec3<f32> {
+    if frame.lightning.w == 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let perto = 1.0 - clamp(length(pos - frame.lightning.xyz) / 64.0, 0.0, 1.0);
+    return vec3<f32>(0.6, 0.7, 1.0) * perto * perto * 2.0;
 }
