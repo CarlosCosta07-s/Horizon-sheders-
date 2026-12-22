@@ -8,7 +8,7 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.1.0.hshader`.
+1. Baixe `ceu_de_verao-1.2.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -22,7 +22,8 @@ Precisa de uma versão do Horizon com Shader API 0.2.
 | Distância de simulação | 5 |
 | Anti-aliasing | TAA |
 | Upscaling | Quality (ou Balanced se travar) |
-| Sombras do sol (opção do shader) | Desligado |
+| Sombras do sol | Ligado; desligue se travar |
+| Nitidez / alcance das sombras | 768 / 32 |
 | Alcance das nuvens | Baixo |
 | Quantidade de nuvens | 0 se ainda faltar FPS |
 | Sombra das nuvens no chão | 0 se ainda faltar FPS |
@@ -33,8 +34,8 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 
 - Sem passes de pós-processamento, então o TAA e o upscaling do jogo continuam funcionando.
 - Céu desenhado em metade da resolução.
-- Mapa de sombras desligado por padrão.
-- Não lê os dados extras de terreno que gastam mais memória.
+- Sombras de alcance curto por padrão, com opção de desligar.
+- Não usa os dados de sombreamento por face, que gastam mais memória.
 
 ## Nuvens e luz
 
@@ -42,6 +43,14 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 - Tochas, lava, fogo das almas, redstone e portais iluminam com a própria cor, e as chamas tremulam.
 - Para a luz de itens na mão ou no chão, ligue **Dynamic Lights** nas opções de vídeo do Horizon.
 - Raios clareiam os arredores e a imagem se adapta em cavernas.
+
+## Sombras, cores e mundo
+
+- Sombras do sol suaves e inclinadas, que acompanham o dia e o balanço das folhas.
+- O sol pega a cor do vidro colorido e da água que atravessa.
+- Blocos luminosos brilham na própria cor.
+- Folhas e plantas balançam ao vento, a água ondula e o chão fica molhado na chuva.
+- Visão humana: cores somem no escuro, a periferia perde cor, o sol ofusca e a tela reage a dano, pouca vida e corrida.
 
 ## Janelas acesas
 

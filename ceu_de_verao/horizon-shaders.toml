@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.1.0"
+version = "1.2.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -14,10 +14,14 @@ name = "Céu e nuvens"
 scale = 0.5
 clouds = "nuvens_mc"
 stars = false
+sun_path_rotation = 25.0
 
 [material]
 file = "blocos.wgsl"
 name = "Blocos"
+
+[vertex]
+file = "vento.wgsl"
 
 [entity]
 file = "entidades.wgsl"
@@ -34,6 +38,8 @@ fog = "pack"
 option = "sombras"
 resolution = 1024
 distance = 48.0
+resolution_option = "resolucao_sombra"
+distance_option = "alcance_sombra"
 entities_option = "sombras_mobs"
 
 [[tags]]
@@ -121,10 +127,10 @@ default = true
 
 [[options]]
 id = "sombras"
-name = "Sombras do sol (pesado)"
-description = "Desligado por padrão. Só ligue se sobrar FPS."
+name = "Sombras do sol"
+description = "A opção mais pesada. Desligue se faltar FPS."
 type = "bool"
-default = false
+default = true
 
 [[options]]
 id = "sombras_mobs"
@@ -172,8 +178,76 @@ min = 0.0
 max = 1.0
 step = 0.1
 
+[[options]]
+id = "resolucao_sombra"
+name = "Nitidez das sombras"
+type = "choice"
+values = ["768", "1024", "2048"]
+default = "1024"
+
+[[options]]
+id = "alcance_sombra"
+name = "Alcance das sombras"
+type = "choice"
+values = ["32", "48", "96"]
+default = "48"
+
+[[options]]
+id = "sombra_suave"
+name = "Sombras com borda suave"
+type = "bool"
+default = true
+
+[[options]]
+id = "cor_vidro"
+name = "Cor do sol pelo vidro e água"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "brilho_blocos"
+name = "Brilho dos blocos luminosos"
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "forca_vento"
+name = "Força do vento"
+type = "float"
+default = 1.0
+min = 0.0
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "ondas"
+name = "Ondas na água"
+type = "bool"
+default = true
+
+[[options]]
+id = "chao_molhado"
+name = "Chão molhado na chuva"
+type = "bool"
+default = true
+
+[[options]]
+id = "visao_humana"
+name = "Visão humana"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
 [budget]
-gpu_ms = 3.0
+gpu_ms = 5.0
 
 [[lights]]
 color = [1.0, 0.62, 0.28]
@@ -215,3 +289,27 @@ blocks = ["end_rod"]
 particles = ["firefly"]
 color = [0.8, 0.9, 0.4]
 reach = 4.0
+
+[[lights]]
+color = [1.0, 0.72, 0.38]
+blocks = ["*candle", "furnace:lit=true", "smoker:lit=true", "blast_furnace:lit=true"]
+
+[[lights]]
+color = [0.45, 1.0, 0.70]
+blocks = ["copper_torch", "copper_wall_torch", "*copper_lantern", "glow_lichen"]
+
+[[lights]]
+color = [0.25, 0.65, 0.95]
+blocks = ["sculk_sensor", "sculk_catalyst", "enchanting_table", "end_portal", "end_gateway"]
+
+[[materials]]
+id = 10
+sprites = ["block/*_leaves"]
+
+[[materials]]
+id = 11
+sprites = ["block/short_grass", "block/fern", "block/bush", "block/dead_bush", "block/dandelion", "block/poppy", "block/blue_orchid", "block/allium", "block/azure_bluet", "block/*_tulip", "block/oxeye_daisy", "block/cornflower", "block/lily_of_the_valley", "block/*_sapling", "block/wheat_stage*", "block/carrots_stage*", "block/potatoes_stage*", "block/beetroots_stage*", "block/tall_grass_bottom", "block/large_fern_bottom"]
+
+[[materials]]
+id = 12
+sprites = ["block/tall_grass_top", "block/large_fern_top", "block/rose_bush_top", "block/lilac_top", "block/peony_top"]

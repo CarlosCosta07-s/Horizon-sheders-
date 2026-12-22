@@ -15,6 +15,7 @@ fn entity(input: EntityInput) -> Surface {
         let fonte = block_light_color(input.position);
         let tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
         cor *= tom_da_luz(input.normal, input.light, sol, tocha);
+        cor *= luz_indireta(input.normal, input.light, sol);
         cor += piscando * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);
     }
     if input.kind != 3u {

@@ -3,6 +3,10 @@ override agua_bonita: bool = true;
 override janelas: f32 = 1.0;
 override luz_colorida: f32 = 1.0;
 override sombra_nuvens: f32 = 0.6;
+override sombra_suave: bool = true;
+override cor_vidro: f32 = 1.0;
+override brilho_blocos: f32 = 1.0;
+override chao_molhado: bool = true;
 
 // 0 ao sol, 1 debaixo de uma nuvem: segue as nuvens do céu.
 fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
@@ -18,14 +22,37 @@ fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
     return smoothstep(-0.03, 0.05, nuvem_massa(ponto / NUVEM_CELULA - 0.5));
 }
 
+// Sombra do sol com borda suave.
 fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>) -> f32 {
     if !sombras || frame.has_shadow == 0u {
         return 1.0;
     }
     let p = shadow_position(pos + normal * max(frame.shadow_center_texel * 2.0, 0.05));
-    let luz = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
+    let r = 1.2 / max(frame.shadow_resolution, 1.0);
+    var luz = textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy, p.z - 0.0008);
+    if sombra_suave {
+        luz = (textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy + vec2<f32>(r, 0.4 * r), p.z - 0.0008)
+            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy - vec2<f32>(r, 0.4 * r), p.z - 0.0008)
+            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy + vec2<f32>(-0.4 * r, r), p.z - 0.0008)
+            + textureSampleCompareLevel(shadow_map, shadow_sampler, p.xy - vec2<f32>(-0.4 * r, r), p.z - 0.0008)) * 0.25;
+    }
     let borda = smoothstep(frame.shadow_distance * 0.75, frame.shadow_distance, length(pos.xz));
     return mix(luz, 1.0, borda);
+}
+
+// A cor que o sol ganha ao atravessar vidro colorido ou água.
+fn filtro_do_sol(pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    if !sombras || frame.has_shadow == 0u || cor_vidro <= 0.0 {
+        return vec3<f32>(1.0);
+    }
+    let p = shadow_position(pos + normal * max(frame.shadow_center_texel * 2.0, 0.05));
+    let livre = textureSampleCompareLevel(shadow_map_translucent, shadow_sampler, p.xy, p.z - 0.0008);
+    if livre >= 1.0 {
+        return vec3<f32>(1.0);
+    }
+    let tam = vec2<f32>(textureDimensions(shadow_color));
+    let cor = textureLoad(shadow_color, vec2<i32>(clamp(p.xy * tam, vec2<f32>(0.0), tam - 1.0)), 0).rgb;
+    return mix(vec3<f32>(1.0), cor * 1.7 + 0.08, (1.0 - livre) * cor_vidro);
 }
 
 fn material(input: MaterialInput) -> Surface {
@@ -38,6 +65,30 @@ fn material(input: MaterialInput) -> Surface {
     let coberto = nuvem_no_chao(input.position) * sombra_nuvens * smoothstep(0.55, 0.95, input.light.y) * dia();
     let sol = sol_visivel(input.position, input.normal) * (1.0 - coberto);
     cor *= tom_da_luz(input.normal, input.light, sol, tocha) * (1.0 - coberto * 0.25);
+
+    cor *= luz_indireta(input.normal, input.light, sol);
+    if !input.translucent {
+        let filtro = filtro_do_sol(input.position, input.normal);
+        cor *= mix(vec3<f32>(1.0), filtro, sol * dia() * smoothstep(0.3, 0.8, input.light.y));
+    }
+
+    // Chuva: superfícies escurecem e o chão reflete o céu.
+    if chao_molhado && frame.wetness > 0.0 && frame.precipitation == 1u && frame.dimension == 0 && input.fluid == 0u {
+        let molhado = frame.wetness * smoothstep(0.85, 0.95, input.light.y);
+        cor *= 1.0 - molhado * 0.22;
+        if input.normal.y > 0.9 {
+            let v = normalize(input.position);
+            let fresnel = 0.05 + 0.6 * pow(1.0 - max(-v.y, 0.0), 4.0);
+            cor = mix(cor, gradiente_ceu(vec3<f32>(v.x, abs(v.y), v.z)), fresnel * molhado);
+        }
+    }
+
+    // Blocos luminosos brilham com a própria cor, nas partes claras da textura.
+    if input.emission > 0.0 {
+        let claro = max(input.albedo.r, max(input.albedo.g, input.albedo.b));
+        let aceso = input.emission * smoothstep(0.18, 0.65, claro) * min(brilho_blocos, 1.0);
+        cor = mix(cor, input.albedo.rgb * (1.0 + 0.6 * brilho_blocos), aceso);
+    }
 
     // Itens brilhantes na mão ou no chão, partículas e raios.
     cor += input.albedo.rgb * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);

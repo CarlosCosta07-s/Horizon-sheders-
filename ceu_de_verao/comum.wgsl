@@ -1,7 +1,7 @@
 // Funções usadas por todos os estágios. As cores são escritas como na tela e convertidas para linear.
 override neblina: f32 = 0.35;
 override luz_quente: f32 = 0.8;
-override sombras: bool = false;
+override sombras: bool = true;
 override tremulacao: f32 = 1.0;
 override nuvens: f32 = 0.5;
 
@@ -122,4 +122,18 @@ fn clarao(pos: vec3<f32>) -> vec3<f32> {
     }
     let perto = 1.0 - clamp(length(pos - frame.lightning.xyz) / 64.0, 0.0, 1.0);
     return vec3<f32>(0.6, 0.7, 1.0) * perto * perto * 2.0;
+}
+
+// Luz indireta: o céu azula o que está na sombra, o chão ao sol devolve um tom quente.
+fn luz_indireta(normal: vec3<f32>, luz: vec2<f32>, sol: f32) -> vec3<f32> {
+    if frame.dimension != 0 {
+        return vec3<f32>(1.0);
+    }
+    let fora = smoothstep(0.4, 0.95, luz.y) * dia() * (1.0 - frame.rain) * luz_quente;
+    let ceu = max(normal.y, 0.0) * (1.0 - sol);
+    let chao = (1.0 - max(normal.y, 0.0)) * (1.0 - max(dot(normal, frame.light_direction), 0.0));
+    let quente = mix(vec3<f32>(1.20, 1.07, 0.84), vec3<f32>(1.25, 0.92, 0.80), crepusculo());
+    var tom = mix(vec3<f32>(1.0), vec3<f32>(0.90, 0.98, 1.15), ceu * fora);
+    tom *= mix(vec3<f32>(1.0), quente, chao * fora * 0.7);
+    return tom;
 }
