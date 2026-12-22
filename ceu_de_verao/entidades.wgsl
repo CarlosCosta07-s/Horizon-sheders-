@@ -20,7 +20,7 @@ fn sol_no_mob(input: EntityInput) -> f32 {
         return 1.0;
     }
     let p = shadow_position(input.position + input.normal * max(frame.shadow_center_texel * 2.0, 0.08));
-    if !sombra_suave {
+    if !sombra_suave || perfil == 0u {
         return amostra(p, vec2<f32>(0.0));
     }
     let r = 1.2 / max(frame.shadow_resolution, 1.0);
@@ -58,7 +58,7 @@ fn entity(input: EntityInput) -> Surface {
         cor *= luz_da_dimensao(input.normal, input.position);
         cor += piscando * (input.colored_light * luz_colorida * 0.8 + clarao(input.position) * input.light.y);
 
-        if luz_nos_mobs > 0.0 && !mao {
+        if luz_nos_mobs > 0.0 && !mao && perfil > 0u {
             let v = -input.position / max(dist, 0.001);
             let borda = pow(1.0 - clamp(dot(input.normal, v), 0.0, 1.0), 3.0);
             let exposto = smoothstep(0.6, 0.95, input.light.y);
@@ -68,7 +68,7 @@ fn entity(input: EntityInput) -> Surface {
                 let sol_cor = mix(vec3<f32>(1.0, 0.86, 0.60), vec3<f32>(1.0, 0.52, 0.34), crepusculo());
                 let ceu = gradiente_ceu(vec3<f32>(0.0, 1.0, 0.0));
                 cor += (piscando + 0.04) * (lin(sol_cor) * contra * sol * max(dia(), 0.12) * 1.6 + ceu * 0.35) * borda * exposto * luz_nos_mobs * (1.0 - frame.rain);
-                if reflexos > 0.0 && sol > 0.01 {
+                if reflexos > 0.0 && sol > 0.01 && perfil == 2u {
                     cor += brilho_do_sol(input.normal, input.position, 0.30, 0.03) * sol * exposto * reflexos * 0.5;
                 }
                 // Molhado de chuva: reflete o céu.
@@ -102,10 +102,10 @@ fn entity(input: EntityInput) -> Surface {
         cor = aplicar_neblina(cor, input.position, input.light.y);
         cor = ar_da_dimensao(cor, input.position);
         // Os fachos e halos passam na frente dos mobs também.
-        if raios_volumetricos > 0.0 && sombras && frame.has_shadow != 0u && frame.dimension == 0 && frame.eye_in == 0u && dia() > 0.5 {
+        if perfil > 0u && raios_volumetricos > 0.0 && sombras && frame.has_shadow != 0u && frame.dimension == 0 && frame.eye_in == 0u && dia() > 0.5 {
             let rumo = max(dot(input.position / max(dist, 0.001), frame.light_direction), 0.0);
             let peso = (0.02 + 0.20 * rumo * rumo * rumo * rumo) * (0.35 + 0.65 * max(crepusculo(), manha())) * (1.0 - frame.rain) * frame.eye_light_smooth.y * raios_volumetricos;
-            if peso > 0.008 {
+            if peso > select(0.018, 0.008, perfil == 2u) {
                 let comp = min(dist, frame.shadow_distance * 0.8);
                 let jit = ruido_de_tela(input.screen);
                 var soma = 0.0;

@@ -21,7 +21,7 @@ fn ondas_agua(p: vec2<f32>, t: f32, perto: f32) -> vec2<f32> {
     var dir = vec2<f32>(0.87, 0.50);
     var freq = 0.55;
     var forca = 0.040;
-    for (var i = 0; i < 5; i++) {
+    for (var i = 0; i < select(5, 3, perfil == 0u); i++) {
         let fase = dot(p, dir) * freq + t * (0.9 + freq * 0.6) + soma.x * 9.0;
         let some = select(1.0, perto, i > 2);
         soma += dir * cos(fase) * exp(sin(fase) - 1.0) * forca * some;
@@ -71,11 +71,12 @@ fn halo_no_ar(pos: vec3<f32>, tela: vec2<f32>) -> vec3<f32> {
     let dir = pos / max(dist, 0.001);
     let ruido_px = ruido_de_tela(tela);
     var soma = vec3<f32>(0.0);
-    for (var i = 0; i < 4; i++) {
-        let f = block_light_color(dir * comp * (f32(i) + ruido_px) / 4.0);
+    let n = select(2, 4, perfil == 2u);
+    for (var i = 0; i < n; i++) {
+        let f = block_light_color(dir * comp * (f32(i) + ruido_px) / f32(n));
         soma += f.rgb * f.a * f.a * f.a;
     }
-    return soma * 0.25 * clamp(comp / 10.0, 0.0, 1.0);
+    return soma / f32(n) * clamp(comp / 10.0, 0.0, 1.0);
 }
 
 // Uma leitura do mapa de sombras.
@@ -98,7 +99,7 @@ fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>, luz_ceu: f32) -> f32 {
     }
     let p = shadow_position(pos + normal * max(frame.shadow_center_texel * 2.0, 0.05));
     var luz = 0.0;
-    if sombra_suave {
+    if sombra_suave && perfil > 0u {
         let r = 1.2 / max(frame.shadow_resolution, 1.0);
         let dois = amostra(p, vec2<f32>(r, 0.4 * r)) + amostra(p, vec2<f32>(-r, -0.4 * r));
         // As outras duas leituras só na borda da sombra.
@@ -115,7 +116,7 @@ fn sol_visivel(pos: vec3<f32>, normal: vec3<f32>, luz_ceu: f32) -> f32 {
 
 // A cor que o sol ganha ao atravessar vidro colorido ou água.
 fn filtro_do_sol(pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    if !sombras || frame.has_shadow == 0u || cor_vidro <= 0.0 {
+    if perfil < 2u || !sombras || frame.has_shadow == 0u || cor_vidro <= 0.0 {
         return vec3<f32>(1.0);
     }
     let p = shadow_position(pos + normal * max(frame.shadow_center_texel * 2.0, 0.05));
@@ -205,7 +206,7 @@ fn material(input: MaterialInput) -> Surface {
         cor += input.albedo.rgb * vec3<f32>(0.14, 0.05, 0.28) * borda * borda * min(atmosfera_end, 1.0);
     }
     // Lava viva: veias claras que correm devagar.
-    if input.fluid == 2u && lava_viva > 0.0 {
+    if input.fluid == 2u && lava_viva > 0.0 && perfil > 0u {
         let m = input.position + frame.camera_position;
         let veia = fumaca(m * 6.0 + vec3<f32>(m.z, 0.0, m.x), frame.time * 2.0);
         cor *= 1.0 + (veia - 0.45) * 0.9 * lava_viva;
@@ -213,7 +214,7 @@ fn material(input: MaterialInput) -> Surface {
     }
 
     // Reflexos como no visual vibrante: metais e pedras polidas refletem o céu e o sol.
-    if reflexos > 0.0 && input.fluid == 0u {
+    if reflexos > 0.0 && input.fluid == 0u && perfil > 0u && (perfil == 2u || input.material >= 16u) {
         var liso = 0.18;
         var base_f = 0.02;
         if input.material == 16u {
@@ -402,7 +403,7 @@ fn material(input: MaterialInput) -> Surface {
     final_cor = ar_da_dimensao(final_cor, input.position);
 
     // Fachos de sol, de luar e debaixo d'água.
-    if raios_volumetricos > 0.0 && sombras && frame.has_shadow != 0u && frame.dimension == 0 && frame.eye_in <= 1u {
+    if perfil > 0u && raios_volumetricos > 0.0 && sombras && frame.has_shadow != 0u && frame.dimension == 0 && frame.eye_in <= 1u {
         let rumo = max(dot(input.position / max(dist, 0.001), frame.light_direction), 0.0);
         let de_dia = max(dia(), crepusculo());
         // Espalha mais para a frente: forte contra o sol, quase nada de costas.
@@ -420,7 +421,7 @@ fn material(input: MaterialInput) -> Surface {
             peso = (0.10 + 0.14 * rumo) * de_dia * frame.eye_light_smooth.y * raios_volumetricos * min(mar, 1.0);
         }
         // Só mede quando o efeito aparece.
-        if peso > 0.008 {
+        if peso > select(0.018, 0.008, perfil == 2u) {
             final_cor += lin(tom) * facho_volumetrico(input.position, input.screen) * peso;
         }
     }
@@ -428,7 +429,7 @@ fn material(input: MaterialInput) -> Surface {
     // Halos das luzes: aparecem no escuro, somem sob o sol.
     let escuridao = 1.0 - frame.eye_light_smooth.y * dia() * select(0.0, 1.0, frame.dimension == 0);
     let ha_luz = smoothstep(0.0, 0.3, max(input.light.x, frame.eye_light.x));
-    if halos > 0.0 && frame.eye_in == 0u && escuridao * ha_luz > 0.02 {
+    if perfil > 0u && halos > 0.0 && frame.eye_in == 0u && escuridao * ha_luz > 0.1 {
         final_cor += halo_no_ar(input.position, input.screen) * escuridao * ha_luz * halos * 0.22;
     }
 

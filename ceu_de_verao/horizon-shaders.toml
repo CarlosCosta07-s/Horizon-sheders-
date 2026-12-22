@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "3.0.0"
+version = "3.1.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -57,8 +57,8 @@ fog = "pack"
 
 [shadow]
 option = "sombras"
-resolution = 1024
-distance = 48.0
+resolution = 768
+distance = 32.0
 resolution_option = "resolucao_sombra"
 distance_option = "alcance_sombra"
 entities_option = "sombras_mobs"
@@ -66,6 +66,14 @@ entities_option = "sombras_mobs"
 [[tags]]
 id = "vidro"
 sprites = ["block/glass", "block/*_stained_glass", "block/glass_pane_top", "block/*_stained_glass_pane_top"]
+
+[[options]]
+id = "perfil"
+name = "Desempenho"
+description = "Leve: mais FPS. Equilibrado: para i3 com vídeo integrado. Bonito: tudo ligado."
+type = "choice"
+values = ["Leve", "Equilibrado", "Bonito"]
+default = "Equilibrado"
 
 [[options]]
 id = "luz_quente"
@@ -198,14 +206,14 @@ id = "resolucao_sombra"
 name = "Nitidez das sombras"
 type = "choice"
 values = ["768", "1024", "2048"]
-default = "1024"
+default = "768"
 
 [[options]]
 id = "alcance_sombra"
 name = "Alcance das sombras"
 type = "choice"
 values = ["32", "48", "96"]
-default = "48"
+default = "32"
 
 [[options]]
 id = "sombra_suave"
@@ -216,6 +224,7 @@ default = true
 [[options]]
 id = "cor_vidro"
 name = "Cor do sol pelo vidro e água"
+description = "Só no perfil Bonito."
 type = "float"
 default = 1.0
 min = 0.0

@@ -43,6 +43,9 @@ fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
     if qualidade_nuvens == 2u {
         passos = 64;
     }
+    if perfil == 0u {
+        passos = 24;
+    }
     let alcance = f32(passos) * NUVEM_CELULA * 0.8;
 
     let origem = frame.camera_position + vec3<f32>(vento().x, 0.0, vento().y);
@@ -331,7 +334,20 @@ fn sky(input: SkyInput) -> vec4<f32> {
     clima_extra = bioma[2];
     let d = input.direction;
     var c = gradiente_ceu(d);
-    let noite = 1.0 - dia();
+
+    // Bem abaixo do horizonte o terreno cobre tudo: só o degradê, sem o resto das contas.
+    if d.y < -0.12 && frame.camera_position.y < NUVEM_BASE && frame.eye_in == 0u && frame.blindness <= 0.0 && frame.darkness <= 0.0 {
+        // O brilho do sol continua aqui, para não aparecer uma emenda no horizonte.
+        c += lin(vec3<f32>(1.0, 0.72, 0.42)) * pow(max(dot(d, frame.sun_direction), 0.0), 24.0) * (0.15 + crepusculo() * 0.55) * (1.0 - frame.rain);
+        return vec4<f32>(tingir(c, clima_nevoa.rgb, clima_nevoa.a * nevoa_bioma), 1.0);
+    }
+
+    // As nuvens vêm primeiro: o que ficar atrás delas nem é calculado.
+    var n = vec4<f32>(0.0);
+    if nuvens > 0.0 && frame.dimension == 0 {
+        n = nuvens_volume(d);
+    }
+    let aberto = n.a < 0.9;
 
     // Brilho em volta do sol.
     let perto = max(dot(d, frame.sun_direction), 0.0);
@@ -349,9 +365,9 @@ fn sky(input: SkyInput) -> vec4<f32> {
 
     // Estrelas, via láctea e meteoros.
     let escuro = smoothstep(0.02, -0.2, frame.sun_direction.y) * (1.0 - frame.rain);
-    if escuro > 0.0 && d.y > 0.0 {
+    if aberto && escuro > 0.0 && d.y > 0.0 {
         var brilho = estrelas(d);
-        if chuva_meteoros {
+        if chuva_meteoros && perfil > 0u {
             brilho += meteoros(d);
         }
         c += brilho * escuro * smoothstep(0.0, 0.18, d.y);
@@ -361,7 +377,7 @@ fn sky(input: SkyInput) -> vec4<f32> {
     }
 
     // Rastro de avião: um arco fino com o avião na ponta.
-    if rastro_aviao && dot(d, vec3<f32>(0.2271, 0.5363, -0.8129)) > 0.9 {
+    if rastro_aviao && aberto && dot(d, vec3<f32>(0.2271, 0.5363, -0.8129)) > 0.9 {
         let fora = abs(dot(d, vec3<f32>(0.4605, -0.7947, -0.3956)));
         let ao_longo = dot(d, vec3<f32>(0.8581, 0.2845, 0.4274));
         let trecho = smoothstep(-0.36, 0.2, ao_longo) * (1.0 - step(0.3622, ao_longo));
@@ -371,7 +387,7 @@ fn sky(input: SkyInput) -> vec4<f32> {
     }
 
     // Véu alto e fino, que pega a cor do amanhecer e do entardecer.
-    if nuvens > 0.0 && frame.dimension == 0 && d.y > 0.06 {
+    if perfil > 0u && aberto && nuvens > 0.0 && frame.dimension == 0 && d.y > 0.06 {
         let uv = d.xz / (d.y + 0.15) * vec2<f32>(0.05, 0.17) + vec2<f32>(frame.time * 0.0007, 0.0);
         let fio = textureSampleLevel(mapa_nuvens, mapa_nuvens_sampler, uv, 0.0).r;
         var tom = mix(vec3<f32>(0.96, 0.97, 1.0), vec3<f32>(1.0, 0.62, 0.62), crepusculo());
@@ -389,22 +405,23 @@ fn sky(input: SkyInput) -> vec4<f32> {
     if arco_iris {
         c += arco(d);
     }
-    c = astro_sol(c, d);
-    c = astro_lua(c, d);
+    if aberto {
+        c = astro_sol(c, d);
+        c = astro_lua(c, d);
+    }
 
     if nuvens > 0.0 && frame.dimension == 0 {
-        let n = nuvens_volume(d);
         // O raio ilumina as nuvens.
         c = c * (1.0 - n.a) + n.rgb * (1.0 + frame.lightning.w * 1.5);
         // Borda prateada contra o sol.
         c += lin(vec3<f32>(1.0, 0.85, 0.62)) * pow(perto, 10.0) * n.a * (1.0 - n.a) * 1.4 * max(dia(), crepusculo()) * (1.0 - frame.rain);
     }
 
-    if passaros && d.y > 0.1 && d.y < 0.45 && frame.rain < 0.2 && dia() > 0.1 {
+    if passaros && perfil > 0u && aberto && d.y > 0.1 && d.y < 0.45 && frame.rain < 0.2 && dia() > 0.1 {
         c = mix(c, lin(vec3<f32>(0.12, 0.13, 0.22)), bando(d) * dia() * 0.75);
     }
 
-    if riscos_vento > 0.0 && frame.dimension == 0 && d.y > 0.02 && d.y < 0.34 {
+    if perfil > 0u && riscos_vento > 0.0 && frame.dimension == 0 && d.y > 0.02 && d.y < 0.34 {
         let f = fiapos(d) * riscos_vento * (0.16 + 0.12 * frame.rain);
         c = mix(c, lin(vec3<f32>(0.95, 0.97, 1.0)) * max(dia(), 0.15), f);
     }

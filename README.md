@@ -22,39 +22,43 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-3.0.0.hshader`.
+1. Baixe `ceu_de_verao-3.1.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
 Precisa de uma versão do Horizon com Shader API 0.2.
 
-## Ajustes para PC fraco
+## Desempenho (i3, vídeo integrado, 7 a 8 GB de RAM)
 
-| Ajuste | Valor sugerido |
+No shader, escolha o perfil em **Desempenho**:
+
+| Perfil | Para quê | O que muda |
+| --- | --- | --- |
+| Leve | Quando falta FPS | Sombra simples, sem luz volumétrica, halos, reflexos, sombra de nuvem e partículas; céu sem véu, pássaros e meteoros |
+| **Equilibrado** (padrão) | Ponto de partida | Reflexo só em metais e polidos, halos com metade das amostras, fachos só olhando para o lado do sol |
+| Bonito | Se sobrar FPS | Tudo ligado, incluindo a cor do sol pelo vidro e o reflexo em todos os blocos |
+
+Nas opções do jogo, que pesam mais que o shader:
+
+| Ajuste | Valor para começar |
 | --- | --- |
-| Distância de renderização | 6 a 8 |
+| Distância de renderização | 8 (6 se travar) |
 | Distância de simulação | 5 |
 | Anti-aliasing | TAA |
-| Upscaling | Quality (ou Balanced se travar) |
-| Sombras do sol | Ligado; desligue se travar |
-| Nitidez / alcance das sombras | 768 / 32 |
-| Qualidade da luz volumétrica | Baixo (padrão) |
-| Halos de luz no ar | 0 se ainda faltar FPS |
-| Reflexos em metais e polidos | 0 se ainda faltar FPS |
-| Alcance das nuvens | Baixo |
-| Quantidade de nuvens | 0 se ainda faltar FPS |
-| Sombra das nuvens no chão | 0 se ainda faltar FPS |
+| Upscaling | Balanced (Quality se sobrar) |
+| Shadow Cache (na tela de Shader Packs) | Ligado (só ajuda com você parado) |
+| Preset de desempenho do jogo | Aplique antes, porque ele desliga TAA e upscaling |
 
-Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscaling.
+Se ainda travar, nesta ordem: perfil **Leve**, distância 6, desligar **Sombras do sol**.
+Para ver o custo real de cada parte, abra o F3 no jogo.
 
 ## Por que é leve
 
 - Sem passes de pós-processamento, então o TAA e o upscaling do jogo continuam funcionando.
-- Céu desenhado em metade da resolução.
-- Desenho das nuvens pré-calculado em `mapa_nuvens.png`.
+- Céu em metade da resolução; o que fica atrás de nuvem ou bem abaixo do horizonte não é calculado.
+- Sombras com mapa de 768 e alcance de 32 blocos por padrão.
 - Névoa, luz colorida e sombras só são calculadas nos pontos onde fazem diferença.
-- Sombras de alcance curto por padrão, com opção de desligar.
-- Não usa os dados de sombreamento por face, que gastam mais memória.
+- Desenho das nuvens pré-calculado em `mapa_nuvens.png`.
 
 ## Nuvens e luz
 

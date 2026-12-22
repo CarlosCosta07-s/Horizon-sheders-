@@ -1,4 +1,6 @@
 // Funções usadas por todos os estágios. As cores são escritas como na tela e convertidas para linear.
+// Desempenho: 0 leve, 1 equilibrado, 2 bonito. Cada efeito caro olha este valor.
+override perfil: u32 = 1u;
 override neblina: f32 = 0.35;
 override luz_quente: f32 = 0.8;
 override sombras: bool = true;
@@ -251,7 +253,7 @@ override sombra_nuvens: f32 = 0.6;
 
 // 0 ao sol, 1 debaixo de uma nuvem: segue as nuvens do céu.
 fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
-    if sombra_nuvens <= 0.0 || nuvens <= 0.0 || frame.dimension != 0 || frame.light_direction.y < 0.12 {
+    if perfil == 0u || sombra_nuvens <= 0.0 || nuvens <= 0.0 || frame.dimension != 0 || frame.light_direction.y < 0.12 {
         return 0.0;
     }
     let mundo = pos + frame.camera_position;
@@ -342,7 +344,10 @@ fn ar_da_dimensao(cor: vec3<f32>, pos: vec3<f32>) -> vec3<f32> {
     if do_nether() {
         let forca = min(atmosfera_nether, 1.0);
         let tom = cor_do_nether();
-        let rolo = fumaca(meio, frame.time);
+        var rolo = 0.5;
+        if perfil > 0u {
+            rolo = fumaca(meio, frame.time);
+        }
         var g = mix(cor, lin(tom * 0.34), longe * (0.20 + 0.34 * rolo) * forca);
         // Fumaça acesa pela lava lá embaixo.
         let baixo = 1.0 - smoothstep(31.0, 75.0, meio.y);
@@ -350,7 +355,10 @@ fn ar_da_dimensao(cor: vec3<f32>, pos: vec3<f32>) -> vec3<f32> {
         return g;
     }
     let forca = min(atmosfera_end, 1.0);
-    let rolo = fumaca(meio * 0.7, frame.time * 0.5);
+    var rolo = 0.5;
+    if perfil > 0u {
+        rolo = fumaca(meio * 0.7, frame.time * 0.5);
+    }
     var g = mix(cor, lin(vec3<f32>(0.17, 0.09, 0.28)), longe * (0.18 + 0.28 * rolo) * forca);
     // Brilho que sobe do vazio.
     let vazio = 1.0 - smoothstep(20.0, 58.0, pos.y + frame.camera_position.y);

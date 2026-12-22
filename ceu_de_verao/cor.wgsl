@@ -27,9 +27,12 @@ fn olho_humano(cor: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     g = mix(g, vec3<f32>(1.0, 0.97, 0.92), choque * 0.45 * visao_humana);
 
     // Olhar para o sol clareia a vista ao redor dele.
-    let no_olho = frame.view * vec4<f32>(frame.sun_direction, 0.0);
-    let clip = frame.projection * vec4<f32>(no_olho.xyz, 0.0);
-    if clip.w > 0.0 && frame.sun_direction.y > 0.0 && frame.eye_in == 0u && frame.dimension == 0 {
+    // As contas de matriz só quando o sol está no céu: isto roda em cada pixel da janela.
+    var clip = vec4<f32>(0.0);
+    if perfil > 0u && frame.sun_direction.y > 0.0 && frame.eye_in == 0u && frame.dimension == 0 && frame.eye_light_smooth.y > 0.05 {
+        clip = frame.projection * vec4<f32>((frame.view * vec4<f32>(frame.sun_direction, 0.0)).xyz, 0.0);
+    }
+    if clip.w > 0.0 {
         let sol = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
         let dist = length((uv - sol) * vec2<f32>(aspecto, 1.0));
         let veu = exp(-dist * 3.5) * frame.eye_light_smooth.y * (1.0 - frame.rain);
@@ -215,10 +218,10 @@ fn tonemap(input: TonemapInput) -> vec3<f32> {
     // Sombras um pouco azuis, luzes um pouco creme.
     g += mix(vec3<f32>(-0.008, 0.0, 0.025), vec3<f32>(0.015, 0.004, -0.012), smoothstep(0.15, 0.75, y));
     g = ambiente(g, input.uv);
-    if particulas {
+    // O centro da tela, onde está a mira, fica limpo e não gasta conta.
+    let livre = smoothstep(0.10, 0.40, length(input.uv - 0.5));
+    if particulas && perfil > 0u && particulas_forca > 0.0 && livre > 0.0 {
         let pa = particulas_bioma(input.uv);
-        // O centro da tela, onde está a mira, fica limpo.
-        let livre = smoothstep(0.10, 0.40, length(input.uv - 0.5));
         g = mix(g, pa.rgb, clamp(pa.a * particulas_forca * livre, 0.0, 1.0));
     }
     g = olho_humano(g, input.uv);
