@@ -7,6 +7,8 @@ override sombra_suave: bool = true;
 override cor_vidro: f32 = 1.0;
 override brilho_blocos: f32 = 1.0;
 override chao_molhado: bool = true;
+override espuma: bool = true;
+override rajadas: f32 = 1.0;
 
 // 0 ao sol, 1 debaixo de uma nuvem: segue as nuvens do céu.
 fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
@@ -72,6 +74,28 @@ fn filtro_do_sol(pos: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return mix(vec3<f32>(1.0), cor * 1.7 + 0.08, (1.0 - livre) * cor_vidro);
 }
 
+// Quanta água há entre a superfície e o que está atrás dela, em blocos na vertical.
+fn fundura(input: MaterialInput) -> f32 {
+    let d = textureLoad(opaque_depth, vec2<i32>(input.screen * frame.resolution), 0);
+    if d <= 0.0 {
+        return 16.0;
+    }
+    let h = frame.projection_inverse * vec4<f32>(input.screen.x * 2.0 - 1.0, 1.0 - input.screen.y * 2.0, d, 1.0);
+    let atras = length(h.xyz / h.w);
+    let aqui = length(input.position);
+    return max(atras - aqui, 0.0) * abs(input.position.y) / max(aqui, 0.001);
+}
+
+// Anéis dos pingos de chuva, um por quadradinho.
+fn pingos(p: vec2<f32>) -> f32 {
+    let celula = floor(p * 1.5);
+    let h = fract(sin(dot(celula, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+    let fase = fract(frame.time * 1.4 + h * 7.0);
+    let centro = vec2<f32>(0.3 + 0.4 * h, 0.3 + 0.4 * fract(h * 13.0));
+    let anel = abs(length(fract(p * 1.5) - centro) - fase * 0.3);
+    return (1.0 - smoothstep(0.01, 0.05, anel)) * (1.0 - fase);
+}
+
 fn material(input: MaterialInput) -> Surface {
     let luz_vanilla = input.shaded_tint.rgb * input.lightmap;
     var cor = input.albedo.rgb * luz_vanilla;
@@ -103,6 +127,20 @@ fn material(input: MaterialInput) -> Surface {
             let v = normalize(input.position);
             let fresnel = 0.05 + 0.6 * pow(1.0 - max(-v.y, 0.0), 4.0);
             cor = mix(cor, gradiente_ceu(vec3<f32>(v.x, abs(v.y), v.z)), fresnel * molhado);
+        }
+    }
+
+    // A rajada passa pelo capim e pelas folhas como uma onda de luz.
+    if rajadas > 0.0 && input.material >= 10u && input.material <= 13u && input.light.y > 0.8 {
+        let onda = rajada(input.position.xz + frame.camera_position.xz);
+        cor *= 1.0 + onda * 0.22 * rajadas * dia();
+    }
+
+    // Pingos no chão molhado.
+    if chao_molhado && frame.rain > 0.0 && frame.precipitation == 1u && input.fluid == 0u && input.normal.y > 0.9 && input.light.y > 0.9 && frame.dimension == 0 {
+        let p = input.position.xz + frame.camera_position.xz;
+        if dot(input.position, input.position) < 576.0 {
+            cor += gradiente_ceu(vec3<f32>(0.0, 1.0, 0.0)) * pingos(fract(p / 64.0) * 64.0) * frame.rain * 0.5;
         }
     }
 
@@ -143,6 +181,21 @@ fn material(input: MaterialInput) -> Surface {
         let brilho = step(0.985, dot(r, frame.light_direction)) * ceu_aberto * (1.0 - frame.rain);
         cor += lin(vec3<f32>(1.0, 0.85, 0.62)) * brilho * mix(0.25, 1.0, dia());
         alfa = mix(0.7, 0.95, fresnel);
+
+        if frame.rain > 0.0 && frame.precipitation == 1u && input.light.y > 0.85 {
+            cor += vec3<f32>(pingos(fract(p / 64.0) * 64.0) * 0.25 * frame.rain);
+        }
+        // Bordas: água rasa clareia e faz ondinhas de espuma que vêm para a margem.
+        if espuma && input.translucent {
+            let fundo = fundura(input);
+            let raso = 1.0 - smoothstep(0.0, 1.6, fundo);
+            cor = mix(cor, cor + lin(vec3<f32>(0.20, 0.55, 0.55)) * max(dia(), 0.2) * ceu_aberto, raso * 0.35);
+            let onda = sin(fundo * 16.0 + t * 2.4 + sin(p.x * 1.9) + sin(p.y * 2.3));
+            let linha = max(smoothstep(0.65, 0.95, onda) * (1.0 - smoothstep(0.15, 0.7, fundo)), 1.0 - smoothstep(0.02, 0.14, fundo));
+            let branco = lin(vec3<f32>(0.93, 0.97, 1.0)) * max(dia(), 0.18);
+            cor = mix(cor, branco, linha * 0.75);
+            alfa = max(alfa, linha * 0.9);
+        }
     }
 
     return Surface(vec4<f32>(aplicar_neblina(cor, input.position, input.light.y), alfa));

@@ -2,13 +2,13 @@
 
 Shader leve no estilo anime / pixel art, pensado para notebook com i3, vídeo integrado e 6 GB de RAM.
 
-![Prévia do céu: dia, pôr do sol e noite](previa.png)
+![Prévia do céu ao longo do dia](previa.png)
 
 A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.3.0.hshader`.
+1. Baixe `ceu_de_verao-1.4.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -53,6 +53,16 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 - Blocos luminosos brilham na própria cor.
 - Folhas e plantas balançam ao vento, a água ondula e o chão fica molhado na chuva.
 - Visão humana: cores somem no escuro, a periferia perde cor, o sol ofusca e a tela reage a dano, pouca vida e corrida.
+
+## Céu, vento, água e chuva
+
+- O céu muda hora a hora: hora azul, amanhecer rosado, manhã, meio-dia, hora dourada, pôr do sol e noite.
+- Estrelas com Via Láctea e constelações próprias (Creeper, Espada, Picareta, Dragão, Galinha, Lobo, Coroa e Barco),
+  que giram durante a noite.
+- Estrelas cadentes e, em média, 1 noite de chuva de meteoros a cada 12. Para ver na hora, ligue
+  **Testar chuva de meteoros**.
+- Rajadas de vento que passam pelo céu e pelo capim.
+- Espuma e ondinhas na água rasa, pingos de chuva na água e no chão, chuva em fios finos.
 
 ## Janelas acesas
 

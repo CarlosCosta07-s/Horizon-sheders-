@@ -44,25 +44,65 @@ fn crepusculo() -> f32 {
     return exp(-h * h);
 }
 
-// Degradê do céu sem nuvens. Também serve para a névoa e o reflexo da água.
+// 1 ao amanhecer, 0 ao entardecer.
+fn amanhecer() -> f32 {
+    return smoothstep(-0.35, 0.35, cos(frame.day_time * 6.2831853));
+}
+
+// Degradê do céu sem nuvens, hora a hora: noite, hora azul, nascer ou pôr do sol, hora dourada,
+// manhã e meio-dia. Também serve para a névoa e o reflexo da água.
 fn gradiente_ceu(d: vec3<f32>) -> vec3<f32> {
-    let alto = sqrt(clamp(d.y, 0.0, 1.0));
-    let ceu_dia = mix(vec3<f32>(0.62, 0.79, 0.95), vec3<f32>(0.18, 0.40, 0.71), smoothstep(0.0, 0.75, alto));
-    let ceu_noite = mix(vec3<f32>(0.10, 0.22, 0.45), vec3<f32>(0.02, 0.05, 0.17), alto);
-    var c = mix(ceu_noite, ceu_dia, dia());
+    let h = frame.sun_direction.y;
+    let m = amanhecer();
+    // Noite.
+    var base = vec3<f32>(0.06, 0.11, 0.24);
+    var meio = vec3<f32>(0.035, 0.07, 0.19);
+    var topo = vec3<f32>(0.01, 0.025, 0.09);
+    // Hora azul.
+    var k = smoothstep(-0.30, -0.12, h);
+    base = mix(base, vec3<f32>(0.38, 0.34, 0.58), k);
+    meio = mix(meio, vec3<f32>(0.16, 0.24, 0.52), k);
+    topo = mix(topo, vec3<f32>(0.05, 0.10, 0.30), k);
+    // Sol no horizonte: rosado de manhã, laranja e roxo à tarde.
+    k = smoothstep(-0.12, -0.01, h);
+    base = mix(base, mix(vec3<f32>(1.0, 0.42, 0.20), vec3<f32>(1.0, 0.64, 0.52), m), k);
+    meio = mix(meio, mix(vec3<f32>(0.90, 0.42, 0.56), vec3<f32>(0.82, 0.60, 0.74), m), k);
+    topo = mix(topo, mix(vec3<f32>(0.24, 0.23, 0.54), vec3<f32>(0.28, 0.38, 0.66), m), k);
+    // Hora dourada.
+    k = smoothstep(0.01, 0.16, h);
+    base = mix(base, mix(vec3<f32>(1.0, 0.72, 0.38), vec3<f32>(0.99, 0.83, 0.63), m), k);
+    meio = mix(meio, mix(vec3<f32>(0.70, 0.58, 0.76), vec3<f32>(0.66, 0.73, 0.89), m), k);
+    topo = mix(topo, mix(vec3<f32>(0.25, 0.39, 0.70), vec3<f32>(0.27, 0.47, 0.75), m), k);
+    // Dia.
+    k = smoothstep(0.16, 0.45, h);
+    base = mix(base, vec3<f32>(0.68, 0.83, 0.96), k);
+    meio = mix(meio, vec3<f32>(0.40, 0.64, 0.90), k);
+    topo = mix(topo, vec3<f32>(0.20, 0.45, 0.76), k);
+    // Meio-dia, azul mais fundo.
+    k = smoothstep(0.45, 0.90, h);
+    base = mix(base, vec3<f32>(0.62, 0.79, 0.95), k);
+    meio = mix(meio, vec3<f32>(0.29, 0.53, 0.83), k);
+    topo = mix(topo, vec3<f32>(0.14, 0.34, 0.66), k);
 
-    // Pôr do sol: laranja embaixo, rosa no meio, roxo em cima.
+    // No lado oposto ao sol o horizonte fica rosado.
     let lado = dot(normalize(d.xz + vec2<f32>(0.0001, 0.0)), normalize(frame.sun_direction.xz + vec2<f32>(0.0001, 0.0))) * 0.5 + 0.5;
-    let baixo = mix(vec3<f32>(0.80, 0.50, 0.72), vec3<f32>(1.0, 0.60, 0.26), lado * lado);
-    var tarde = mix(baixo, vec3<f32>(0.93, 0.50, 0.66), smoothstep(0.08, 0.42, alto));
-    tarde = mix(tarde, vec3<f32>(0.47, 0.37, 0.72), smoothstep(0.35, 0.75, alto));
-    tarde = mix(tarde, vec3<f32>(0.24, 0.24, 0.55), smoothstep(0.7, 1.0, alto));
-    c = mix(c, tarde, crepusculo());
+    base = mix(base, meio * vec3<f32>(0.95, 0.95, 1.05), crepusculo() * (1.0 - lado * lado));
 
-    // Chuva deixa tudo cinza.
+    let alto = sqrt(clamp(d.y, 0.0, 1.0));
+    var c = mix(base, meio, smoothstep(0.02, 0.45, alto));
+    c = mix(c, topo, smoothstep(0.30, 0.95, alto));
+
+    // Chuva deixa tudo cinza e mais escuro no alto.
     let cinza = dot(c, vec3<f32>(0.3, 0.55, 0.15));
-    c = mix(c, vec3<f32>(cinza * 0.8), frame.rain * 0.8);
+    c = mix(c, vec3<f32>(cinza * 0.85, cinza * 0.9, cinza) * (0.85 - 0.3 * alto), frame.rain * 0.85);
     return lin(c);
+}
+
+// Rajadas de vento: faixas que atravessam o mundo. 0 calmo, 1 no pico.
+fn rajada(xz: vec2<f32>) -> f32 {
+    let ao_longo = dot(xz, vec2<f32>(0.87, 0.50));
+    let de_lado = dot(xz, vec2<f32>(-0.50, 0.87));
+    return smoothstep(0.55, 1.0, sin(ao_longo * 0.13 - frame.time * 1.7 + 2.0 * sin(de_lado * 0.047)));
 }
 
 // Névoa: a do jogo, mais um leve ar azulado ao longe.
@@ -91,7 +131,8 @@ fn tom_da_luz(normal: vec3<f32>, luz: vec2<f32>, sol: f32, tocha_cor: vec3<f32>)
     var tom = vec3<f32>(1.0);
     if frame.dimension == 0 {
         let de_frente = smoothstep(-0.05, 0.55, dot(normal, frame.light_direction)) * sol;
-        let sol_dia = mix(vec3<f32>(1.22, 1.08, 0.86), vec3<f32>(1.55, 0.88, 0.55), crepusculo());
+        let sol_baixo = mix(vec3<f32>(1.55, 0.88, 0.55), vec3<f32>(1.40, 0.98, 0.82), amanhecer());
+        let sol_dia = mix(vec3<f32>(1.22, 1.08, 0.86), sol_baixo, crepusculo());
         let sombra_dia = mix(vec3<f32>(0.70, 0.80, 1.08), vec3<f32>(0.66, 0.55, 0.98), crepusculo());
         let luar = mix(vec3<f32>(0.62, 0.74, 1.15), vec3<f32>(0.85, 0.98, 1.35), de_frente);
         tom = mix(luar, mix(sombra_dia, sol_dia, de_frente), max(dia(), crepusculo()));

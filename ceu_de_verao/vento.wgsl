@@ -25,8 +25,8 @@ fn vertex(input: VertexInput) -> vec3<f32> {
         return p;
     }
     // Rajadas que atravessam o mundo, mais fortes na chuva.
-    let rajada = 0.6 + 0.4 * sin(t * 0.45 + mundo.x * 0.07 + mundo.z * 0.05);
-    let forca = forca_vento * rajada * (1.0 + frame.rain * 0.8 + frame.thunder * 0.7);
+    let sopro = 0.6 + 0.9 * rajada(mundo.xz);
+    let forca = forca_vento * sopro * (1.0 + frame.rain * 0.8 + frame.thunder * 0.7);
     let balanco = vec2<f32>(
         sin(t * 1.7 + mundo.x * 0.8 + mundo.z * 0.5) + 0.35 * sin(t * 4.1 + mundo.z * 1.7),
         sin(t * 1.3 + mundo.z * 0.9 + mundo.x * 0.4) + 0.35 * sin(t * 3.6 + mundo.x * 1.9),
