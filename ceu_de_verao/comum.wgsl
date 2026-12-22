@@ -44,6 +44,18 @@ fn crepusculo() -> f32 {
     return exp(-h * h);
 }
 
+// Clima do bioma: cada estágio copia do buffer antes de desenhar. Zero é neutro.
+override atmosfera: f32 = 1.0;
+var<private> clima_ceu: vec4<f32>;
+var<private> clima_nevoa: vec4<f32>;
+
+// Muda o matiz sem mudar a claridade, para valer de dia e de noite.
+fn tingir(c: vec3<f32>, tom: vec3<f32>, forca: f32) -> vec3<f32> {
+    let pesos = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let alvo = lin(tom);
+    return mix(c, alvo * (dot(c, pesos) / max(dot(alvo, pesos), 0.05)), clamp(forca * atmosfera, 0.0, 1.0));
+}
+
 // 1 ao amanhecer, 0 ao entardecer.
 fn amanhecer() -> f32 {
     return smoothstep(-0.35, 0.35, cos(frame.day_time * 6.2831853));
@@ -95,7 +107,9 @@ fn gradiente_ceu(d: vec3<f32>) -> vec3<f32> {
     // Chuva deixa tudo cinza e mais escuro no alto.
     let cinza = dot(c, vec3<f32>(0.3, 0.55, 0.15));
     c = mix(c, vec3<f32>(cinza * 0.85, cinza * 0.9, cinza) * (0.85 - 0.3 * alto), frame.rain * 0.85);
-    return lin(c);
+    // Tons fechados (floresta escura) também escurecem o céu.
+    let sombrio = 1.0 - clamp((clima_ceu.a - 0.7) * 2.0, 0.0, 0.25) * atmosfera * (1.0 - step(0.7, clima_ceu.r));
+    return tingir(lin(c), clima_ceu.rgb, clima_ceu.a * (1.0 - 0.45 * alto)) * sombrio;
 }
 
 // Rajadas de vento: faixas que atravessam o mundo. 0 calmo, 1 no pico.
@@ -109,6 +123,12 @@ fn rajada(xz: vec2<f32>) -> f32 {
 fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
     let ceu_aberto = frame.dimension == 0 && frame.eye_in == 0u;
     var f = vanilla_fog(pos);
+    // Névoa do bioma: ao ar livre no mundo normal, sempre no Nether e no End.
+    let abrigo = select(1.0, luz_ceu, frame.dimension == 0);
+    if frame.eye_in == 0u {
+        let denso = smoothstep(8.0, 96.0, length(pos)) * clima_nevoa.a * atmosfera * 0.55 * max(abrigo, select(0.0, 0.5, clima_nevoa.a > 0.5));
+        f = max(f, denso);
+    }
     if ceu_aberto {
         let ar = smoothstep(24.0, max(frame.render_distance, 64.0), length(pos)) * neblina * 0.6 * luz_ceu;
         f = max(f, ar);
@@ -121,6 +141,9 @@ fn aplicar_neblina(cor: vec3<f32>, pos: vec3<f32>, luz_ceu: f32) -> vec3<f32> {
     if ceu_aberto {
         let dir = pos / max(length(pos), 0.001);
         alvo = gradiente_ceu(vec3<f32>(dir.x, max(dir.y, 0.0), dir.z));
+        alvo = tingir(alvo, clima_nevoa.rgb, clima_nevoa.a);
+    } else if frame.eye_in == 0u {
+        alvo = tingir(alvo, clima_nevoa.rgb, clima_nevoa.a);
     }
     return mix(cor, alvo, f);
 }

@@ -97,6 +97,9 @@ fn pingos(p: vec2<f32>) -> f32 {
 }
 
 fn material(input: MaterialInput) -> Surface {
+    clima_ceu = bioma[0];
+    clima_nevoa = bioma[1];
+    let fogo = bioma[2];
     let luz_vanilla = input.shaded_tint.rgb * input.lightmap;
     var cor = input.albedo.rgb * luz_vanilla;
     var alfa = input.albedo.a * input.shaded_tint.a;
@@ -106,6 +109,8 @@ fn material(input: MaterialInput) -> Surface {
         let fonte = block_light_color(input.position);
         tocha = cor_tocha(vec4<f32>(fonte.rgb, fonte.a * luz_colorida), input.position);
     }
+    // A luz das chamas puxa para a cor do fogo do bioma.
+    tocha = mix(tocha, fogo.rgb * 1.3 + 0.15, fogo.a * atmosfera * 0.45);
     let claro_dia = dia();
     var coberto = 0.0;
     if input.light.y > 0.55 && claro_dia > 0.0 {
@@ -149,6 +154,13 @@ fn material(input: MaterialInput) -> Surface {
         let claro = max(input.albedo.r, max(input.albedo.g, input.albedo.b));
         let aceso = input.emission * smoothstep(0.18, 0.65, claro) * min(brilho_blocos, 1.0);
         cor = mix(cor, input.albedo.rgb * (1.0 + 0.6 * brilho_blocos), aceso);
+    }
+
+    // O fogo muda de cor em cada bioma.
+    if input.material == 14u {
+        let claro = max(cor.r, max(cor.g, cor.b));
+        let nova = mix(fogo.rgb * fogo.rgb, vec3<f32>(1.0, 0.97, 0.9), smoothstep(0.6, 1.0, claro) * 0.6) * claro * 1.5;
+        cor = mix(cor, nova, clamp(fogo.a * atmosfera * 1.3, 0.0, 1.0));
     }
 
     // Itens brilhantes na mão ou no chão, partículas e raios.

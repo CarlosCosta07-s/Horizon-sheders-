@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.4.0"
+version = "1.5.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -9,6 +9,7 @@ license = "MIT"
 shared = ["comum.wgsl"]
 
 [sky]
+reads = ["bioma"]
 file = "ceu.wgsl"
 name = "Céu e nuvens"
 scale = 0.5
@@ -17,6 +18,7 @@ stars = false
 sun_path_rotation = 25.0
 
 [material]
+reads = ["bioma"]
 file = "blocos.wgsl"
 name = "Blocos"
 
@@ -24,12 +26,25 @@ name = "Blocos"
 file = "vento.wgsl"
 
 [entity]
+reads = ["bioma"]
 file = "entidades.wgsl"
 name = "Entidades"
 
 [weather]
 file = "chuva.wgsl"
 name = "Chuva e neve"
+
+[[resource]]
+name = "bioma"
+buffer = 64
+element = "vec4<f32>"
+keep = "view"
+
+[[before_world]]
+file = "bioma.wgsl"
+dispatch = [1, 1, 1]
+workgroup = [1, 1, 1]
+writes = ["bioma"]
 
 [tonemap]
 file = "cor.wgsl"
@@ -309,6 +324,27 @@ min = 0.0
 max = 1.5
 step = 0.1
 
+[[options]]
+id = "atmosfera"
+name = "Atmosfera dos biomas"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "aurora"
+name = "Aurora nos biomas gelados"
+type = "bool"
+default = true
+
+[[options]]
+id = "particulas"
+name = "Partículas dos biomas"
+type = "bool"
+default = true
+
 [[textures]]
 id = "mapa_estrelas"
 file = "mapa_estrelas.png"
@@ -390,3 +426,87 @@ sprites = ["block/tall_grass_top", "block/large_fern_top", "block/rose_bush_top"
 [[materials]]
 id = 13
 sprites = ["block/grass_block_top"]
+
+[[materials]]
+id = 14
+sprites = ["block/fire_0", "block/fire_1", "block/campfire_fire"]
+
+[[biomes]]
+key = 1
+biomes = ["desert"]
+
+[[biomes]]
+key = 2
+biomes = ["*badlands"]
+
+[[biomes]]
+key = 3
+biomes = ["*savanna*"]
+
+[[biomes]]
+key = 4
+biomes = ["*jungle*"]
+
+[[biomes]]
+key = 5
+biomes = ["*swamp"]
+
+[[biomes]]
+key = 6
+biomes = ["snowy_*", "frozen_*", "ice_spikes", "grove", "jagged_peaks"]
+
+[[biomes]]
+key = 7
+biomes = ["*taiga"]
+
+[[biomes]]
+key = 8
+biomes = ["dark_forest", "pale_garden"]
+
+[[biomes]]
+key = 9
+biomes = ["cherry_grove"]
+
+[[biomes]]
+key = 10
+biomes = ["*ocean", "beach", "stony_shore"]
+
+[[biomes]]
+key = 11
+biomes = ["mushroom_fields"]
+
+[[biomes]]
+key = 12
+biomes = ["flower_forest", "meadow", "sunflower_plains"]
+
+[[biomes]]
+key = 13
+biomes = ["crimson_forest"]
+
+[[biomes]]
+key = 14
+biomes = ["warped_forest"]
+
+[[biomes]]
+key = 15
+biomes = ["soul_sand_valley"]
+
+[[biomes]]
+key = 16
+biomes = ["basalt_deltas"]
+
+[[biomes]]
+key = 17
+biomes = ["nether_wastes"]
+
+[[biomes]]
+key = 18
+biomes = ["the_end", "end_*", "small_end_islands"]
+
+[[biomes]]
+key = 19
+biomes = ["deep_dark"]
+
+[[biomes]]
+key = 20
+biomes = ["lush_caves"]

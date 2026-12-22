@@ -7,6 +7,7 @@ override chuva_meteoros: bool = true;
 override chance_meteoros: i32 = 12;
 override meteoros_sempre: bool = false;
 override riscos_vento: f32 = 1.0;
+override aurora: bool = true;
 
 fn sorteio(p: vec3<f32>) -> f32 {
     var q = fract(p * 0.1031);
@@ -211,7 +212,21 @@ fn fiapos(d: vec3<f32>) -> f32 {
     return trecho * fino * smoothstep(0.02, 0.08, d.y) * (1.0 - smoothstep(0.2, 0.34, d.y));
 }
 
+// Aurora: cortinas verdes e roxas nas noites geladas.
+fn aurora_boreal(d: vec3<f32>) -> vec3<f32> {
+    let u = d.x / (d.y + 0.35);
+    let t = frame.time * 0.06;
+    let dobra = sin(u * 2.3 + t * 2.0) * 0.6 + sin(u * 5.1 - t * 3.0) * 0.25;
+    let faixa = d.z / (d.y + 0.35) + dobra * 0.35;
+    let cortina = exp(-faixa * faixa * 5.0);
+    let raios = 0.6 + 0.4 * sin(u * 23.0 + dobra * 6.0 + t * 7.0);
+    let cor = mix(vec3<f32>(0.20, 0.95, 0.55), vec3<f32>(0.62, 0.35, 0.95), smoothstep(0.3, 0.75, d.y));
+    return lin(cor) * cortina * raios * smoothstep(0.08, 0.3, d.y) * (1.0 - smoothstep(0.7, 0.95, d.y)) * 0.8;
+}
+
 fn sky(input: SkyInput) -> vec4<f32> {
+    clima_ceu = bioma[0];
+    clima_nevoa = bioma[1];
     let d = input.direction;
     var c = gradiente_ceu(d);
     let noite = 1.0 - dia();
@@ -228,6 +243,9 @@ fn sky(input: SkyInput) -> vec4<f32> {
             brilho += meteoros(d);
         }
         c += brilho * escuro * smoothstep(0.0, 0.18, d.y);
+        if aurora && bioma[3].x > 0.01 {
+            c += aurora_boreal(d) * escuro * bioma[3].x * atmosfera;
+        }
     }
 
     // Rastro de avião: um arco fino com o avião na ponta.

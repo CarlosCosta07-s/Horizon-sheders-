@@ -8,7 +8,7 @@ A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.4.0.hshader`.
+1. Baixe `ceu_de_verao-1.5.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -63,6 +63,24 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
   **Testar chuva de meteoros**.
 - Rajadas de vento que passam pelo céu e pelo capim.
 - Espuma e ondinhas na água rasa, pingos de chuva na água e no chão, chuva em fios finos.
+
+## Atmosfera de cada bioma
+
+| Bioma | O que muda |
+| --- | --- |
+| Deserto e badlands | Horizonte quente, poeira, areia ao vento (no deserto) |
+| Savana | Tom alaranjado |
+| Selva e pântano | Ar esverdeado, névoa e vagalumes ao escurecer |
+| Neve e picos gelados | Ar azul, fogo frio, neve cintilante e aurora à noite |
+| Taiga, oceano e praia | Ar mais frio ou mais azul |
+| Floresta escura | Céu fechado, névoa cinza, fogo roxo |
+| Cerejeiras, campos floridos | Céu rosado e pétalas |
+| Ilha de cogumelos | Céu lilás e esporos |
+| Nether | Névoa, fogo e partículas próprias em cada um dos 5 biomas |
+| End | Névoa roxa e fogo violeta |
+| Cavernas exuberantes e deep dark | Vagalumes verdes ou almas azuis |
+
+A mudança entre biomas leva alguns segundos.
 
 ## Janelas acesas
 
