@@ -24,23 +24,33 @@ fn vertex(input: VertexInput) -> vec3<f32> {
     if forca_vento <= 0.0 || frame.dimension != 0 {
         return p;
     }
-    // Rajadas que atravessam o mundo, mais fortes na chuva.
-    let sopro = 0.6 + 0.9 * rajada(mundo.xz);
-    let forca = forca_vento * sopro * (1.0 + frame.rain * 0.8 + frame.thunder * 0.7);
-    let balanco = vec2<f32>(
-        sin(t * 1.7 + mundo.x * 0.8 + mundo.z * 0.5) + 0.35 * sin(t * 4.1 + mundo.z * 1.7),
-        sin(t * 1.3 + mundo.z * 0.9 + mundo.x * 0.4) + 0.35 * sin(t * 3.6 + mundo.x * 1.9),
-    );
-    // Folhas tremem pouco; plantas ficam presas no chão e dobram na ponta.
-    var peso = 0.028;
-    if m == 11u {
-        peso = 0.09 * (1.0 - clamp(input.uv.y, 0.0, 1.0));
+    // O vento sopra num rumo só: a planta se deita para lá e balança em volta disso.
+    let rumo = vec2<f32>(0.87, 0.50);
+    let onda = rajada(mundo.xz);
+    let clima = 1.0 + frame.rain * 0.8 + frame.thunder * 0.7;
+    let ao_longo = dot(mundo.xz, rumo);
+    // Brisa que viaja pelo campo, para vizinhas se moverem quase juntas.
+    let brisa = sin(t * 1.25 - ao_longo * 0.45) * 0.65 + sin(t * 2.3 - ao_longo * 0.9 + mundo.z * 0.6) * 0.35;
+    let lado = sin(t * 1.7 + mundo.x * 0.7 - mundo.z * 0.9) * 0.35;
+    let dobra = (0.30 + 0.45 * brisa + 1.1 * onda) * forca_vento * clima;
+    let empurra = rumo * dobra + vec2<f32>(-rumo.y, rumo.x) * lado * forca_vento * (0.4 + onda) * clima;
+
+    if m == 10u {
+        // Folhas: a copa oscila devagar e treme de leve.
+        let treme = sin(t * 4.6 + mundo.x * 2.1 + mundo.y * 2.7 + mundo.z * 1.9) * (0.25 + onda);
+        p.x += empurra.x * 0.035;
+        p.z += empurra.y * 0.035;
+        p.y += treme * 0.012 * forca_vento * clima;
+        return p;
     }
+    // Plantas: raiz presa, a ponta dobra mais e abaixa um pouco ao deitar.
+    var h = 1.0 - clamp(input.uv.y, 0.0, 1.0);
     if m == 12u {
-        peso = 0.09 * (2.0 - clamp(input.uv.y, 0.0, 1.0));
+        h += 1.0;
     }
-    let empurra = balanco * peso * forca;
-    p.x += empurra.x;
-    p.z += empurra.y;
+    let peso = 0.085 * h * (0.6 + 0.4 * h);
+    p.x += empurra.x * peso;
+    p.z += empurra.y * peso;
+    p.y -= dot(empurra, empurra) * peso * peso * 0.5;
     return p;
 }

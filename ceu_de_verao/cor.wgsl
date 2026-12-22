@@ -36,24 +36,21 @@ fn olho_humano(cor: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
         g += vec3<f32>(1.0, 0.82, 0.55) * veu * 0.22 * visao_humana;
     }
 
-    // Pouca vida fecha a visão, com um pulso como o coração. No criativo health é -1.
+    // Pouca vida: as cores esmaecem e a borda escurece. Sem pulsar, para não enjoar.
     if frame.health >= 0.0 && frame.health < 0.35 {
-        let perigo = (1.0 - frame.health / 0.35) * (0.85 + 0.15 * sin(frame.time * 6.0));
+        let perigo = 1.0 - frame.health / 0.35;
         y = dot(g, vec3<f32>(0.2126, 0.7152, 0.0722));
-        g = mix(g, vec3<f32>(y), perigo * 0.6 * visao_humana);
-        g *= 1.0 - smoothstep(0.2, 0.9, length(centro)) * perigo * 0.65 * visao_humana;
+        g = mix(g, vec3<f32>(y), perigo * 0.5 * visao_humana);
+        g *= 1.0 - smoothstep(0.3, 0.9, length(centro)) * perigo * 0.45 * visao_humana;
     }
     if frame.is_hurt == 1u {
-        g = mix(g, vec3<f32>(0.55, 0.04, 0.03), borda * 0.55 * visao_humana);
-    }
-    // Correndo, a atenção vai para o centro.
-    if frame.is_sprinting == 1u {
-        g *= 1.0 - borda * 0.12 * visao_humana;
+        g = mix(g, vec3<f32>(0.55, 0.04, 0.03), borda * 0.30 * visao_humana);
     }
     return g;
 }
 
 override particulas: bool = true;
+override particulas_forca: f32 = 0.2;
 
 fn tipo_do_bioma() -> u32 {
     switch frame.biome_key {
@@ -145,14 +142,14 @@ fn particulas_bioma(uv: vec2<f32>) -> vec4<f32> {
     var p = vec2<f32>(atan2(d.z, d.x), d.y) * 14.0 - visual[1].xy * frame.time * 3.0;
     let celula = floor(p);
     let h = fract(sin(dot(celula, vec2<f32>(127.1, 311.7))) * 43758.5453);
-    if h > visual[0].a * 2.0 {
+    if h > visual[0].a * 0.45 {
         return vec4<f32>(0.0);
     }
     let k = fract(h * 91.0);
     let centro = vec2<f32>(0.25 + 0.5 * k, 0.25 + 0.5 * fract(h * 57.0))
         + vec2<f32>(sin(frame.time * 1.3 + k * 6.28), cos(frame.time * 0.9 + k * 9.0)) * 0.18;
     let q = abs(p - celula - centro);
-    var forma = 1.0 - step(0.035 + 0.035 * k, max(q.x, q.y));
+    var forma = 1.0 - step(0.022 + 0.022 * k, max(q.x, q.y));
     // Gotas são riscos em pé.
     if tipo == 11u {
         forma = 1.0 - step(0.015, q.x) - step(0.16, q.y);
@@ -187,14 +184,18 @@ fn ambiente(cor: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
         g += vec3<f32>(0.25, 0.55, 0.60) * facho * smoothstep(-0.1, 0.8, d.y) * frame.eye_light_smooth.y * max(frame.sun_direction.y, 0.0) * 0.35 * mar;
     }
     if frame.biome_key == 19u && cavernas > 0.0 && frame.eye_light_smooth.y < 0.3 {
-        // Duas batidas, como um coração, só nas bordas.
-        let f = fract(frame.time * 0.55);
-        let batida = exp(-60.0 * (f - 0.1) * (f - 0.1)) + 0.6 * exp(-60.0 * (f - 0.32) * (f - 0.32));
+        // Uma borda escura e azulada, parada.
         let borda = smoothstep(0.35, 0.75, length(uv - 0.5));
-        g = mix(g, vec3<f32>(0.0, 0.10, 0.13), borda * batida * 0.45 * min(cavernas, 1.0));
+        g = mix(g, vec3<f32>(0.0, 0.08, 0.11), borda * 0.25 * min(cavernas, 1.0));
+    }
+    if frame.eye_in == 1u && mar > 0.0 {
+        let borda = smoothstep(0.25, 0.8, length(uv - 0.5));
+        g = mix(g * vec3<f32>(0.90, 1.04, 1.08), vec3<f32>(0.02, 0.16, 0.24), borda * 0.35 * min(mar, 1.0));
     }
     return g;
 }
+
+override vibrancia: f32 = 0.5;
 
 fn tonemap(input: TonemapInput) -> vec3<f32> {
     // Os olhos se adaptam: clareia devagar em cavernas e à noite.
@@ -206,12 +207,19 @@ fn tonemap(input: TonemapInput) -> vec3<f32> {
     g = min(g, vec3<f32>(0.8)) + sobra / (1.0 + sobra * 5.0);
     let y = dot(g, vec3<f32>(0.2126, 0.7152, 0.0722));
     g = mix(vec3<f32>(y), g, saturacao);
+    // Vibrância: aviva as cores apagadas sem estourar as que já são fortes.
+    let croma = max(g.r, max(g.g, g.b)) - min(g.r, min(g.g, g.b));
+    g = max(mix(vec3<f32>(y), g, 1.0 + vibrancia * 0.35 * (1.0 - clamp(croma * 1.6, 0.0, 1.0))), vec3<f32>(0.0));
+    // Contraste de filme: meios-tons mais firmes, sem esmagar as sombras.
+    g = mix(g, g * g * (3.0 - 2.0 * g), 0.14 * min(vibrancia * 2.0, 1.0));
     // Sombras um pouco azuis, luzes um pouco creme.
     g += mix(vec3<f32>(-0.008, 0.0, 0.025), vec3<f32>(0.015, 0.004, -0.012), smoothstep(0.15, 0.75, y));
     g = ambiente(g, input.uv);
     if particulas {
         let pa = particulas_bioma(input.uv);
-        g = mix(g, pa.rgb, clamp(pa.a, 0.0, 1.0));
+        // O centro da tela, onde está a mira, fica limpo.
+        let livre = smoothstep(0.10, 0.40, length(input.uv - 0.5));
+        g = mix(g, pa.rgb, clamp(pa.a * particulas_forca * livre, 0.0, 1.0));
     }
     g = olho_humano(g, input.uv);
     if vinheta {

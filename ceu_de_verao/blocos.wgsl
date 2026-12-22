@@ -1,27 +1,81 @@
 // Blocos: luz quente e sombra fria, janelas acesas e água refletindo o céu.
 override agua_bonita: bool = true;
+override reflexos: f32 = 1.0;
+override lava_viva: f32 = 1.0;
 override janelas: f32 = 1.0;
 override luz_colorida: f32 = 1.0;
-override sombra_nuvens: f32 = 0.6;
 override sombra_suave: bool = true;
 override cor_vidro: f32 = 1.0;
 override brilho_blocos: f32 = 1.0;
 override chao_molhado: bool = true;
 override espuma: bool = true;
 override rajadas: f32 = 1.0;
+override forca_sombra: f32 = 0.5;
+override raios_volumetricos: f32 = 0.6;
+override folhagem_volume: f32 = 1.0;
+override folhas_outono: f32 = 0.35;
 
-// 0 ao sol, 1 debaixo de uma nuvem: segue as nuvens do céu.
-fn nuvem_no_chao(pos: vec3<f32>) -> f32 {
-    if sombra_nuvens <= 0.0 || nuvens <= 0.0 || frame.dimension != 0 || frame.light_direction.y < 0.12 {
-        return 0.0;
+// Inclinação da superfície: soma de ondas em várias direções, com cristas mais agudas.
+fn ondas_agua(p: vec2<f32>, t: f32, perto: f32) -> vec2<f32> {
+    var soma = vec2<f32>(0.0);
+    var dir = vec2<f32>(0.87, 0.50);
+    var freq = 0.55;
+    var forca = 0.040;
+    for (var i = 0; i < 5; i++) {
+        let fase = dot(p, dir) * freq + t * (0.9 + freq * 0.6) + soma.x * 9.0;
+        let some = select(1.0, perto, i > 2);
+        soma += dir * cos(fase) * exp(sin(fase) - 1.0) * forca * some;
+        dir = vec2<f32>(dir.x * -0.42 - dir.y * 0.91, dir.x * 0.91 + dir.y * -0.42);
+        freq *= 1.75;
+        forca *= 0.78;
     }
-    let mundo = pos + frame.camera_position;
-    if mundo.y >= NUVEM_BASE {
-        return 0.0;
+    return soma;
+}
+
+// Ruído fixo por pixel: esconde os degraus de poucas amostras sem chiar.
+fn ruido_de_tela(tela: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(tela * frame.resolution, vec2<f32>(0.06711056, 0.00583715))));
+}
+
+override qualidade_volume: u32 = 0u;
+override halos: f32 = 1.0;
+
+// Luz no ar: caminha da câmera até a superfície e soma onde o sol (ou a lua) passa.
+// Perto do chão o ar é mais denso, então os fachos aparecem mais embaixo.
+fn facho_volumetrico(pos: vec3<f32>, tela: vec2<f32>) -> f32 {
+    let dist = length(pos);
+    let comp = min(dist, frame.shadow_distance * 0.8);
+    let dir = pos / max(dist, 0.001);
+    let ruido_px = ruido_de_tela(tela);
+    var n = 6;
+    if qualidade_volume == 0u {
+        n = 4;
     }
-    let t = (NUVEM_BASE + 4.0 - mundo.y) / frame.light_direction.y;
-    let ponto = mundo.xz + frame.light_direction.xz * t + vento();
-    return smoothstep(-0.03, 0.05, nuvem_massa_suave(ponto / NUVEM_CELULA));
+    if qualidade_volume == 2u {
+        n = 10;
+    }
+    var soma = 0.0;
+    for (var i = 0; i < n; i++) {
+        let ponto = dir * comp * (f32(i) + ruido_px) / f32(n);
+        let q = shadow_position(ponto);
+        let denso = 1.0 - 0.6 * smoothstep(64.0, 120.0, ponto.y + frame.camera_position.y);
+        soma += textureSampleCompareLevel(shadow_map, shadow_sampler, q.xy, q.z - 0.0008) * denso;
+    }
+    return soma / f32(n) * clamp(comp / 24.0, 0.0, 1.0);
+}
+
+// Halo colorido no ar em volta de tochas, lanternas, lava e portais.
+fn halo_no_ar(pos: vec3<f32>, tela: vec2<f32>) -> vec3<f32> {
+    let dist = length(pos);
+    let comp = min(dist, 18.0);
+    let dir = pos / max(dist, 0.001);
+    let ruido_px = ruido_de_tela(tela);
+    var soma = vec3<f32>(0.0);
+    for (var i = 0; i < 4; i++) {
+        let f = block_light_color(dir * comp * (f32(i) + ruido_px) / 4.0);
+        soma += f.rgb * f.a * f.a * f.a;
+    }
+    return soma * 0.25 * clamp(comp / 10.0, 0.0, 1.0);
 }
 
 // Uma leitura do mapa de sombras.
@@ -115,6 +169,17 @@ fn material(input: MaterialInput) -> Surface {
     let luz_vanilla = input.shaded_tint.rgb * input.lightmap;
     var cor = input.albedo.rgb * luz_vanilla;
     var alfa = input.albedo.a * input.shaded_tint.a;
+    // Na água a textura em blocos quase some: sobra a cor do bioma, lisa.
+    var base = input.albedo.rgb;
+    if agua_bonita && input.fluid == 1u {
+        base = mix(base, vec3<f32>(0.42), 0.92);
+        cor = base * luz_vanilla;
+    }
+
+    var funda = 16.0;
+    if input.translucent && input.fluid == 1u && agua_bonita {
+        funda = fundura(input);
+    }
 
     var tocha = TOCHA_PADRAO;
     if input.light.x > 0.02 {
@@ -129,6 +194,59 @@ fn material(input: MaterialInput) -> Surface {
     let sol = sol_visivel(input.position, input.normal, input.light.y) * (1.0 - coberto);
     cor *= tom_da_luz(input.normal, input.light, sol, tocha) * (1.0 - coberto * 0.25);
     cor *= luz_indireta(input.normal, input.light, sol);
+    // Sombra mais marcada de dia, só a céu aberto.
+    if frame.dimension == 0 {
+        cor *= 1.0 - (1.0 - sol) * forca_sombra * 0.3 * claro_dia * smoothstep(0.7, 0.95, input.light.y) * (1.0 - frame.rain);
+    }
+    cor += input.albedo.rgb * luz_segurada(input.position, input.normal);
+    cor *= luz_da_dimensao(input.normal, input.position);
+    if do_end() {
+        let borda = 1.0 - max(dot(input.normal, -normalize(input.position)), 0.0);
+        cor += input.albedo.rgb * vec3<f32>(0.14, 0.05, 0.28) * borda * borda * min(atmosfera_end, 1.0);
+    }
+    // Lava viva: veias claras que correm devagar.
+    if input.fluid == 2u && lava_viva > 0.0 {
+        let m = input.position + frame.camera_position;
+        let veia = fumaca(m * 6.0 + vec3<f32>(m.z, 0.0, m.x), frame.time * 2.0);
+        cor *= 1.0 + (veia - 0.45) * 0.9 * lava_viva;
+        cor += lin(vec3<f32>(1.0, 0.75, 0.25)) * smoothstep(0.72, 0.95, veia) * 0.45 * lava_viva;
+    }
+
+    // Reflexos como no visual vibrante: metais e pedras polidas refletem o céu e o sol.
+    if reflexos > 0.0 && input.fluid == 0u {
+        var liso = 0.18;
+        var base_f = 0.02;
+        if input.material == 16u {
+            liso = 0.80;
+            base_f = 0.55;
+        } else if input.material == 17u {
+            liso = 0.90;
+            base_f = 0.08;
+        }
+        let exposto = smoothstep(0.6, 0.95, input.light.y);
+        if frame.dimension == 0 && sol > 0.01 && exposto > 0.0 {
+            var especular = brilho_do_sol(input.normal, input.position, liso, base_f);
+            if input.material == 16u {
+                especular *= input.albedo.rgb * 1.6;
+            }
+            cor += especular * sol * exposto * reflexos * select(0.35, 1.0, input.material >= 16u);
+        }
+        if input.material == 16u || input.material == 17u {
+            let v = normalize(input.position);
+            let r = reflect(v, input.normal);
+            let f = base_f + (1.0 - base_f) * pow(1.0 - max(dot(-v, input.normal), 0.0), 5.0);
+            var ambiente_r = cor * 1.25;
+            if frame.dimension == 0 {
+                ambiente_r = mix(ambiente_r, gradiente_ceu(vec3<f32>(r.x, abs(r.y), r.z)), exposto);
+            }
+            ambiente_r += lin(tocha * 0.5) * input.light.x * input.light.x * 0.6;
+            if input.material == 16u {
+                ambiente_r *= input.albedo.rgb * 1.5 + 0.2;
+            }
+            cor = mix(cor, ambiente_r, min(f * 0.65 * reflexos, 0.7));
+        }
+    }
+
     if !input.translucent && sol > 0.001 && claro_dia > 0.01 && input.light.y > 0.3 {
         let filtro = filtro_do_sol(input.position, input.normal);
         cor *= mix(vec3<f32>(1.0), filtro, sol * claro_dia * smoothstep(0.3, 0.8, input.light.y));
@@ -157,6 +275,19 @@ fn material(input: MaterialInput) -> Surface {
         if dot(input.position, input.position) < 576.0 {
             cor += gradiente_ceu(vec3<f32>(0.0, 1.0, 0.0)) * pingos(fract(p / 64.0) * 64.0) * frame.rain * 0.5;
         }
+    }
+
+    // Folhas com volume: a própria textura cria fundo e relevo, e o sol atravessa.
+    if folhagem_volume > 0.0 && input.material == 10u {
+        let claro = dot(input.albedo.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let relevo = mix(0.68, 1.28, smoothstep(0.03, 0.40, claro));
+        cor *= mix(1.0, relevo, min(folhagem_volume, 1.0));
+        // Copas com manchas douradas e alaranjadas, que mudam de lugar para lugar.
+        let m = input.position + frame.camera_position - input.normal * 0.5;
+        let mancha = smoothstep(0.1, 0.9, sin(m.x * 0.23 + sin(m.z * 0.17)) * sin(m.z * 0.19 + m.y * 0.31));
+        cor *= mix(vec3<f32>(1.0), vec3<f32>(1.75, 0.95, 0.45), mancha * folhas_outono);
+        let contra = pow(max(dot(normalize(input.position), frame.light_direction), 0.0), 6.0);
+        cor += input.albedo.rgb * input.shaded_tint.rgb * vec3<f32>(1.0, 0.85, 0.45) * contra * sol * claro_dia * input.light.y * 0.9 * folhagem_volume;
     }
 
     // Blocos luminosos brilham com a própria cor, nas partes claras da textura.
@@ -205,21 +336,29 @@ fn material(input: MaterialInput) -> Surface {
     if agua_bonita && input.fluid == 1u && input.normal.y > 0.9 && frame.eye_in == 0u && frame.dimension == 0 {
         let p = input.position.xz + frame.camera_position.xz;
         let t = frame.time;
-        let onda = vec2<f32>(
-            sin(p.x * 1.3 + p.y * 0.4 + t * 1.4) + sin(p.y * 2.7 - t * 1.9),
-            sin(p.y * 1.1 - p.x * 0.6 + t * 1.1) + sin(p.x * 3.1 + t * 2.2),
-        );
-        let n = normalize(vec3<f32>(onda.x * 0.025, 1.0, onda.y * 0.025));
+        let perto = 1.0 - smoothstep(16.0, 56.0, length(input.position));
+        let incl = ondas_agua(p, t, perto);
+        let n = normalize(vec3<f32>(-incl.x, 1.0, -incl.y));
         let v = normalize(input.position);
         var r = reflect(v, n);
         r.y = abs(r.y);
-        let fresnel = 0.12 + 0.8 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
+        let fresnel = 0.06 + 0.9 * pow(1.0 - max(dot(-v, n), 0.0), 4.0);
         let ceu_aberto = smoothstep(0.55, 0.95, input.light.y);
-        cor = mix(cor * 0.8, gradiente_ceu(r), fresnel * ceu_aberto);
+        // Cor pela fundura: turquesa e transparente no raso, azul fechado no fundo.
+        var prof = 0.5;
+        if input.translucent {
+            prof = smoothstep(0.0, 7.0, funda);
+            cor = mix(cor * vec3<f32>(0.80, 1.25, 1.15), cor * vec3<f32>(0.32, 0.55, 0.88), prof);
+        }
+        cor = mix(cor * 0.85, gradiente_ceu(r), fresnel * ceu_aberto);
+        // Faces das ondas viradas para o sol clareiam; as outras escurecem.
+        cor *= 1.0 + clamp(dot(n.xz, frame.light_direction.xz) * 2.2, -0.22, 0.30) * ceu_aberto;
         // Risquinhos de sol na água.
-        let brilho = step(0.985, dot(r, frame.light_direction)) * ceu_aberto * (1.0 - frame.rain);
-        cor += lin(vec3<f32>(1.0, 0.85, 0.62)) * brilho * mix(0.25, 1.0, dia());
-        alfa = mix(0.7, 0.95, fresnel);
+        // Quebrado em cintilações, para o sol não virar uma mancha branca.
+        let faisca = smoothstep(0.25, 0.85, sin(p.x * 9.0 + t * 3.0) * sin(p.y * 11.0 - t * 2.5));
+        let brilho = pow(max(dot(r, frame.light_direction), 0.0), 900.0) * faisca * ceu_aberto * (1.0 - frame.rain) * sol;
+        cor += lin(vec3<f32>(1.0, 0.85, 0.62)) * brilho * mix(0.25, 1.0, dia()) * 0.7;
+        alfa = mix(mix(0.48, 0.80, prof), 0.95, fresnel);
 
         if frame.rain > 0.0 && frame.precipitation == 1u && input.light.y > 0.85 {
             cor += vec3<f32>(pingos(fract(p / 64.0) * 64.0) * 0.25 * frame.rain);
@@ -233,7 +372,7 @@ fn material(input: MaterialInput) -> Surface {
         }
         // Bordas: água rasa clareia e faz ondinhas de espuma que vêm para a margem.
         if espuma && input.translucent {
-            let fundo = fundura(input);
+            let fundo = funda;
             let raso = 1.0 - smoothstep(0.0, 1.6, fundo);
             cor = mix(cor, cor + lin(vec3<f32>(0.20, 0.55, 0.55)) * max(dia(), 0.2) * ceu_aberto, raso * 0.35);
             let onda = sin(fundo * 16.0 + t * 2.4 + sin(p.x * 1.9) + sin(p.y * 2.3));
@@ -244,5 +383,54 @@ fn material(input: MaterialInput) -> Surface {
         }
     }
 
-    return Surface(vec4<f32>(aplicar_neblina(cor, input.position, input.light.y), alfa));
+    // A superfície vista por baixo: janela clara acima, ondulando.
+    if agua_bonita && input.fluid == 1u && frame.eye_in == 1u && abs(input.normal.y) > 0.9 && input.position.y > 0.0 {
+        let p = input.position.xz + frame.camera_position.xz;
+        let acima = smoothstep(0.55, 0.85, normalize(input.position).y + causticas(p * 0.6) * 0.08);
+        cor = mix(cor * vec3<f32>(0.55, 0.85, 1.0), cor + lin(vec3<f32>(0.35, 0.75, 0.85)) * max(dia(), 0.12), acima);
+        cor += lin(vec3<f32>(0.5, 0.9, 1.0)) * causticas(p) * 0.12 * max(dia(), 0.15);
+        alfa = mix(0.85, 0.5, acima);
+    }
+
+    let dist = length(input.position);
+    // Debaixo d'água a distância come primeiro o vermelho e tudo azula.
+    if frame.eye_in == 1u && mar > 0.0 {
+        let passa = exp(-dist * vec3<f32>(0.060, 0.022, 0.014) * min(mar, 1.0));
+        cor = cor * passa + lin(vec3<f32>(0.03, 0.30, 0.42)) * (1.0 - passa.g) * max(dia(), 0.15);
+    }
+    var final_cor = aplicar_neblina(cor, input.position, input.light.y);
+    final_cor = ar_da_dimensao(final_cor, input.position);
+
+    // Fachos de sol, de luar e debaixo d'água.
+    if raios_volumetricos > 0.0 && sombras && frame.has_shadow != 0u && frame.dimension == 0 && frame.eye_in <= 1u {
+        let rumo = max(dot(input.position / max(dist, 0.001), frame.light_direction), 0.0);
+        let de_dia = max(dia(), crepusculo());
+        // Espalha mais para a frente: forte contra o sol, quase nada de costas.
+        let fase = 0.02 + 0.20 * rumo * rumo * rumo * rumo;
+        var peso = fase * (0.35 + 0.65 * max(crepusculo(), manha()));
+        var tom = mix(vec3<f32>(1.0, 0.88, 0.66), vec3<f32>(1.0, 0.60, 0.38), crepusculo());
+        if de_dia < 0.5 {
+            tom = vec3<f32>(0.45, 0.60, 0.95);
+            peso = fase * 0.35 * (1.0 - 2.0 * de_dia);
+        }
+        // Dentro de casa ou na boca da caverna o facho continua aparecendo.
+        peso *= (1.0 - frame.rain) * max(frame.eye_light_smooth.y, 0.45 * input.light.y) * raios_volumetricos;
+        if frame.eye_in == 1u {
+            tom = vec3<f32>(0.45, 0.90, 0.95);
+            peso = (0.10 + 0.14 * rumo) * de_dia * frame.eye_light_smooth.y * raios_volumetricos * min(mar, 1.0);
+        }
+        // Só mede quando o efeito aparece.
+        if peso > 0.008 {
+            final_cor += lin(tom) * facho_volumetrico(input.position, input.screen) * peso;
+        }
+    }
+
+    // Halos das luzes: aparecem no escuro, somem sob o sol.
+    let escuridao = 1.0 - frame.eye_light_smooth.y * dia() * select(0.0, 1.0, frame.dimension == 0);
+    let ha_luz = smoothstep(0.0, 0.3, max(input.light.x, frame.eye_light.x));
+    if halos > 0.0 && frame.eye_in == 0u && escuridao * ha_luz > 0.02 {
+        final_cor += halo_no_ar(input.position, input.screen) * escuridao * ha_luz * halos * 0.22;
+    }
+
+    return Surface(vec4<f32>(final_cor, alfa));
 }

@@ -1,29 +1,18 @@
 // Céu, nuvens pintadas, rastro de avião e estrelas. Desenhado em metade da resolução.
 override qualidade_nuvens: u32 = 1u;
-override nuvens_mc: bool = false;
 override rastro_aviao: bool = true;
 override linhas_constelacoes: bool = true;
 override chuva_meteoros: bool = true;
 override chance_meteoros: i32 = 12;
 override meteoros_sempre: bool = false;
 override riscos_vento: f32 = 1.0;
+override raios_sol: f32 = 0.5;
 override aurora: bool = true;
 
 fn sorteio(p: vec3<f32>) -> f32 {
     var q = fract(p * 0.1031);
     q += dot(q, q.zyx + 31.32);
     return fract((q.x + q.y) * q.z);
-}
-
-fn ruido(p: vec3<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let a = mix(sorteio(i), sorteio(i + vec3<f32>(1.0, 0.0, 0.0)), u.x);
-    let b = mix(sorteio(i + vec3<f32>(0.0, 1.0, 0.0)), sorteio(i + vec3<f32>(1.0, 1.0, 0.0)), u.x);
-    let c = mix(sorteio(i + vec3<f32>(0.0, 0.0, 1.0)), sorteio(i + vec3<f32>(1.0, 0.0, 1.0)), u.x);
-    let d = mix(sorteio(i + vec3<f32>(0.0, 1.0, 1.0)), sorteio(i + vec3<f32>(1.0, 1.0, 1.0)), u.x);
-    return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
 }
 
 // Quanta luz uma face de nuvem recebe: topo claro, lados pelo sol, base menos.
@@ -107,7 +96,9 @@ fn nuvens_volume(d: vec3<f32>) -> vec4<f32> {
                 let altura = clamp((origem.y + dy * s0 - NUVEM_BASE) / (NUVEM_DEGRAU * 4.0), 0.0, 1.0);
                 let some = 1.0 - smoothstep(alcance * 0.6, alcance, s0 * horizontal);
                 let a = (1.0 - exp(-(s1 - s0) * 0.3)) * some * (1.0 - opaco);
-                luz_soma += luz_nuvem(normal, altura) * a;
+                // Uma nuvem vizinha do lado do sol faz sombra nesta.
+                let tapa = nuvem_massa(celula + sign(frame.light_direction.xz));
+                luz_soma += luz_nuvem(normal, altura) * (1.0 - 0.22 * step(0.02, tapa)) * a;
                 opaco += a;
             }
         }
@@ -224,6 +215,116 @@ fn aurora_boreal(d: vec3<f32>) -> vec3<f32> {
     return lin(cor) * cortina * raios * smoothstep(0.08, 0.3, d.y) * (1.0 - smoothstep(0.7, 0.95, d.y)) * 0.8;
 }
 
+override sol_e_lua: f32 = 1.0;
+override passaros: bool = true;
+override arco_iris: bool = true;
+
+// Posição do ponto do céu vista de frente para o astro, em tamanhos do disco.
+fn plano_do_astro(d: vec3<f32>, s: vec3<f32>, tam: f32) -> vec2<f32> {
+    let a1 = normalize(cross(s, vec3<f32>(0.0, 0.0, 1.0)));
+    let a2 = cross(s, a1);
+    return vec2<f32>(dot(d, a1), dot(d, a2)) / tam;
+}
+
+// Sol quadrado, com miolo quente e coroa que respira muito de leve.
+fn astro_sol(c: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    let s = frame.sun_direction;
+    if dot(d, s) < 0.90 || s.y < -0.12 {
+        return c;
+    }
+    var q = plano_do_astro(d, s, 0.052 * sol_e_lua);
+    // Perto do horizonte o ar achata o disco.
+    let baixo = 1.0 - smoothstep(0.02, 0.30, s.y);
+    q.y *= 1.0 + 0.16 * baixo;
+    let caixa = max(abs(q.x), abs(q.y));
+    let raio = length(q);
+    let alto = smoothstep(0.02, 0.45, s.y);
+    let borda_cor = mix(vec3<f32>(1.0, 0.36, 0.12), vec3<f32>(1.0, 0.88, 0.52), alto);
+    let miolo_cor = mix(vec3<f32>(1.0, 0.72, 0.36), vec3<f32>(1.0, 0.99, 0.92), alto);
+    let limpo = (1.0 - frame.rain * 0.92) * smoothstep(-0.03, 0.02, d.y);
+    let respira = 1.0 + 0.03 * sin(frame.time * 0.7);
+    var g = c + lin(borda_cor) * exp(-raio * 1.15 / respira) * 0.55 * limpo;
+    let disco = 1.0 - smoothstep(0.90, 1.04, caixa);
+    let miolo = 1.0 - smoothstep(0.40, 0.95, caixa);
+    g = mix(g, lin(mix(borda_cor, miolo_cor, miolo)) * (1.15 + 0.45 * miolo), disco * limpo);
+    return g;
+}
+
+// Lua com crateras em pixels, fases de verdade e a parte escura levemente visível.
+fn astro_lua(c: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    let s = frame.moon_direction;
+    if dot(d, s) < 0.90 || s.y < -0.10 {
+        return c;
+    }
+    let q = plano_do_astro(d, s, 0.043 * sol_e_lua);
+    let limpo = (1.0 - frame.rain * 0.92) * smoothstep(-0.03, 0.03, d.y);
+    let noite = 1.0 - dia() * 0.55;
+    // 0 cheia, 4 nova.
+    let fase = f32(frame.moon_phase);
+    let cheia = 0.5 + 0.5 * cos(fase * 0.7853982);
+    var g = c + lin(vec3<f32>(0.52, 0.66, 1.0)) * exp(-length(q) * 1.3) * (0.08 + 0.22 * cheia) * noite * limpo;
+    let caixa = max(abs(q.x), abs(q.y));
+    if caixa > 1.05 {
+        return g;
+    }
+    let px = floor((q * 0.5 + 0.5) * 8.0);
+    let h = sorteio(vec3<f32>(px, 4.0));
+    let mar_lunar = sorteio(vec3<f32>(floor(px / 3.0), 11.0));
+    var tom = vec3<f32>(0.92, 0.94, 1.0) - 0.10 * step(0.55, mar_lunar) - 0.10 * step(0.80, h);
+    // Terminador: curvo, anda de um lado ao outro conforme a fase.
+    let meio = sqrt(max(1.0 - q.y * q.y, 0.0));
+    let t = cos(fase * 0.7853982) * meio;
+    let lado = select(-q.x, q.x, frame.moon_phase > 4u);
+    var luz = smoothstep(-0.12, 0.12, lado + t);
+    if frame.moon_phase == 0u {
+        luz = 1.0;
+    }
+    if frame.moon_phase == 4u {
+        luz = 0.0;
+    }
+    let disco = 1.0 - smoothstep(0.92, 1.04, caixa);
+    let face = mix(c + lin(tom) * 0.035, lin(tom) * (0.75 + 0.35 * noite), luz);
+    return mix(g, face, disco * limpo);
+}
+
+// Bandos de pássaros ao longe, de dia.
+fn bando(d: vec3<f32>) -> f32 {
+    let az = atan2(d.z, d.x) / 6.2831853;
+    var soma = 0.0;
+    for (var i = 0; i < 2; i++) {
+        let k = f32(i);
+        let centro = fract(frame.time * (0.0041 + 0.0017 * k) + 0.43 * k + f32(frame.day_count % 16u) * 0.137);
+        var du = (fract(az - centro + 0.5) - 0.5) * 6.2831853;
+        let alt = d.y - (0.22 + 0.13 * k + 0.02 * sin(frame.time * 0.11 + k * 3.0));
+        if abs(du) > 0.12 || abs(alt) > 0.06 {
+            continue;
+        }
+        for (var j = 0; j < 5; j++) {
+            let n = f32(j) - 2.0;
+            let p = vec2<f32>(du - n * 0.022 - 0.004 * sin(k + n * 5.0), alt + abs(n) * 0.008 - 0.004 * sin(frame.time * 0.7 + n));
+            let asa = sin(frame.time * 5.0 + n * 1.7 + k) * 0.45;
+            let y = p.y - abs(p.x) * asa;
+            soma = max(soma, (1.0 - smoothstep(0.0009, 0.0024, abs(y))) * (1.0 - smoothstep(0.006, 0.009, abs(p.x))));
+        }
+    }
+    return soma;
+}
+
+// Arco-íris do lado oposto ao sol, enquanto o chão ainda está molhado.
+fn arco(d: vec3<f32>) -> vec3<f32> {
+    let quando = smoothstep(0.15, 0.7, frame.wetness) * (1.0 - smoothstep(0.0, 0.45, frame.rain)) * dia() * (1.0 - smoothstep(0.45, 0.65, frame.sun_direction.y));
+    if quando <= 0.0 || d.y < 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let x = (dot(d, -frame.sun_direction) - 0.743) / 0.033;
+    if x < -0.6 || x > 0.6 {
+        return vec3<f32>(0.0);
+    }
+    let h = 0.5 - x;
+    let cor = clamp(vec3<f32>(1.6 - abs(h * 4.0 - 0.6) , 1.5 - abs(h * 4.0 - 2.0), 1.6 - abs(h * 4.0 - 3.4)), vec3<f32>(0.0), vec3<f32>(1.0));
+    return lin(cor) * (1.0 - smoothstep(0.35, 0.6, abs(x))) * quando * 0.28 * smoothstep(0.0, 0.1, d.y);
+}
+
 fn sky(input: SkyInput) -> vec4<f32> {
     clima_ceu = bioma[0];
     clima_nevoa = bioma[1];
@@ -235,6 +336,16 @@ fn sky(input: SkyInput) -> vec4<f32> {
     // Brilho em volta do sol.
     let perto = max(dot(d, frame.sun_direction), 0.0);
     c += lin(vec3<f32>(1.0, 0.72, 0.42)) * pow(perto, 24.0) * (0.15 + crepusculo() * 0.55) * (1.0 - frame.rain);
+
+    // Raios saindo do sol. O terreno esconde o céu, então eles passam por trás dele.
+    if raios_sol > 0.0 && frame.dimension == 0 && perto > 0.6 {
+        let s = frame.sun_direction;
+        let a1 = normalize(cross(s, vec3<f32>(0.0, 0.0, 1.0)));
+        let a2 = cross(s, a1);
+        let ang = atan2(dot(d, a2), dot(d, a1));
+        let feixe = smoothstep(-0.2, 1.0, sin(ang * 9.0 + frame.time * 0.08) * 0.6 + sin(ang * 5.0 - frame.time * 0.05) * 0.4);
+        c += lin(vec3<f32>(1.0, 0.82, 0.55)) * feixe * pow(perto, 18.0) * (0.03 + 0.10 * crepusculo()) * raios_sol * (1.0 - frame.rain) * smoothstep(-0.05, 0.1, s.y);
+    }
 
     // Estrelas, via láctea e meteoros.
     let escuro = smoothstep(0.02, -0.2, frame.sun_direction.y) * (1.0 - frame.rain);
@@ -254,15 +365,43 @@ fn sky(input: SkyInput) -> vec4<f32> {
         let fora = abs(dot(d, vec3<f32>(0.4605, -0.7947, -0.3956)));
         let ao_longo = dot(d, vec3<f32>(0.8581, 0.2845, 0.4274));
         let trecho = smoothstep(-0.36, 0.2, ao_longo) * (1.0 - step(0.3622, ao_longo));
-        let linha = (1.0 - smoothstep(0.001, 0.004, fora)) * trecho * 0.7;
+        let linha = (1.0 - smoothstep(0.001, 0.004, fora)) * trecho * 0.3;
         let aviao = (1.0 - step(0.006, fora)) * step(0.3702, ao_longo) * (1.0 - step(0.3902, ao_longo));
         c = mix(c, lin(vec3<f32>(0.95, 0.96, 1.0)), max(linha, aviao) * max(dia(), crepusculo()) * (1.0 - frame.rain));
     }
 
-    if !nuvens_mc && nuvens > 0.0 && frame.dimension == 0 {
+    // Véu alto e fino, que pega a cor do amanhecer e do entardecer.
+    if nuvens > 0.0 && frame.dimension == 0 && d.y > 0.06 {
+        let uv = d.xz / (d.y + 0.15) * vec2<f32>(0.05, 0.17) + vec2<f32>(frame.time * 0.0007, 0.0);
+        let fio = textureSampleLevel(mapa_nuvens, mapa_nuvens_sampler, uv, 0.0).r;
+        var tom = mix(vec3<f32>(0.96, 0.97, 1.0), vec3<f32>(1.0, 0.62, 0.62), crepusculo());
+        tom = lin(tom) * max(dia(), 0.10);
+        c = mix(c, tom, smoothstep(0.55, 0.90, fio) * smoothstep(0.06, 0.30, d.y) * 0.28 * (1.0 - frame.rain));
+    }
+
+    // Faixa rosada no lado oposto ao sol, e halo em volta da lua.
+    if frame.dimension == 0 {
+        let oposto = max(-dot(d.xz, normalize(frame.sun_direction.xz + vec2<f32>(0.0001, 0.0))), 0.0);
+        let altura = (d.y - 0.12) * 9.0;
+        c += lin(vec3<f32>(0.90, 0.45, 0.60)) * exp(-altura * altura) * oposto * crepusculo() * 0.22 * (1.0 - frame.rain);
+    }
+
+    if arco_iris {
+        c += arco(d);
+    }
+    c = astro_sol(c, d);
+    c = astro_lua(c, d);
+
+    if nuvens > 0.0 && frame.dimension == 0 {
         let n = nuvens_volume(d);
         // O raio ilumina as nuvens.
         c = c * (1.0 - n.a) + n.rgb * (1.0 + frame.lightning.w * 1.5);
+        // Borda prateada contra o sol.
+        c += lin(vec3<f32>(1.0, 0.85, 0.62)) * pow(perto, 10.0) * n.a * (1.0 - n.a) * 1.4 * max(dia(), crepusculo()) * (1.0 - frame.rain);
+    }
+
+    if passaros && d.y > 0.1 && d.y < 0.45 && frame.rain < 0.2 && dia() > 0.1 {
+        c = mix(c, lin(vec3<f32>(0.12, 0.13, 0.22)), bando(d) * dia() * 0.75);
     }
 
     if riscos_vento > 0.0 && frame.dimension == 0 && d.y > 0.02 && d.y < 0.34 {

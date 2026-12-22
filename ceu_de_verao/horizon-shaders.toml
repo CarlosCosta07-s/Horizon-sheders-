@@ -1,7 +1,7 @@
 schema = 1
 id = "ceu_de_verao"
 name = "Céu de Verão"
-version = "1.7.0"
+version = "3.0.0"
 api = "0.2"
 description = "Céu azul de anime, nuvens volumétricas em blocos, luz reativa, pôr do sol rosa e roxo, janelas acesas. Feito para vídeo integrado."
 authors = ["Carlos Costa"]
@@ -13,8 +13,10 @@ reads = ["bioma"]
 file = "ceu.wgsl"
 name = "Céu e nuvens"
 scale = 0.5
-clouds = "nuvens_mc"
+clouds = false
 stars = false
+sun = false
+moon = false
 sun_path_rotation = 25.0
 
 [material]
@@ -91,12 +93,6 @@ description = "Baixo é o mais leve."
 type = "choice"
 values = ["Baixo", "Médio", "Alto"]
 default = "Médio"
-
-[[options]]
-id = "nuvens_mc"
-name = "Nuvens do Minecraft"
-type = "bool"
-default = false
 
 [[options]]
 id = "rastro_aviao"
@@ -602,3 +598,201 @@ biomes = ["dappled_forest"]
 [[materials]]
 id = 15
 sprites = ["block/sculk", "block/sculk_vein", "block/sculk_sensor_*", "block/sculk_catalyst_*", "block/sculk_shrieker_*", "block/calibrated_sculk_sensor_*"]
+
+[[options]]
+id = "luz_na_mao"
+name = "Luz do item na mão"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.05
+
+[[options]]
+id = "particulas_forca"
+name = "Força das partículas"
+type = "float"
+default = 0.2
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "raios_sol"
+name = "Raios de sol no céu"
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.5
+step = 0.05
+
+[[options]]
+id = "forca_sombra"
+name = "Contraste das sombras"
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[entity_materials]]
+id = 101
+items = ["torch", "lantern", "campfire", "jack_o_lantern", "lava_bucket"]
+
+[[entity_materials]]
+id = 102
+items = ["soul_torch", "soul_lantern", "soul_campfire"]
+
+[[entity_materials]]
+id = 103
+items = ["redstone_torch"]
+
+[[entity_materials]]
+id = 104
+items = ["glowstone", "shroomlight", "ochre_froglight", "redstone_lamp"]
+
+[[entity_materials]]
+id = 105
+items = ["sea_lantern", "beacon", "conduit", "sea_pickle"]
+
+[[entity_materials]]
+id = 106
+items = ["crying_obsidian", "pearlescent_froglight"]
+
+[[entity_materials]]
+id = 107
+items = ["copper_torch", "copper_lantern", "verdant_froglight", "glow_berries"]
+
+[[entity_materials]]
+id = 108
+items = ["end_rod"]
+
+[[options]]
+id = "raios_volumetricos"
+name = "Luz volumétrica (com sombras)"
+description = "Desligue se faltar FPS."
+type = "float"
+default = 0.6
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "folhagem_volume"
+name = "Volume das folhas"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "folhas_outono"
+name = "Folhas de outono"
+description = "0 deixa o verde do jogo."
+type = "float"
+default = 0.35
+min = 0.0
+max = 1.0
+step = 0.05
+
+[[options]]
+id = "qualidade_volume"
+name = "Qualidade da luz volumétrica"
+description = "Baixo é o mais leve."
+type = "choice"
+values = ["Baixo", "Médio", "Alto"]
+default = "Baixo"
+
+[[options]]
+id = "halos"
+name = "Halos de luz no ar"
+description = "Em volta de tochas, lava e portais. 0 desliga."
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "reflexos"
+name = "Reflexos em metais e polidos"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "luz_nos_mobs"
+name = "Contorno de luz nos mobs"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[options]]
+id = "vibrancia"
+name = "Vibrância"
+type = "float"
+default = 0.5
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "sol_e_lua"
+name = "Tamanho do sol e da lua"
+type = "float"
+default = 1.0
+min = 0.5
+max = 2.0
+step = 0.1
+
+[[options]]
+id = "passaros"
+name = "Pássaros no céu"
+type = "bool"
+default = true
+
+[[options]]
+id = "arco_iris"
+name = "Arco-íris depois da chuva"
+type = "bool"
+default = true
+
+[[options]]
+id = "atmosfera_nether"
+name = "Atmosfera do Nether"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "atmosfera_end"
+name = "Atmosfera do End"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.0
+step = 0.1
+
+[[options]]
+id = "lava_viva"
+name = "Lava viva"
+type = "float"
+default = 1.0
+min = 0.0
+max = 1.5
+step = 0.1
+
+[[materials]]
+id = 16
+sprites = ["block/iron_block", "block/gold_block", "block/diamond_block", "block/emerald_block", "block/netherite_block", "block/copper_block", "block/cut_copper", "block/exposed_copper", "block/iron_bars", "block/iron_trapdoor", "block/iron_door_*", "block/anvil", "block/anvil_top", "block/cauldron_*"]
+
+[[materials]]
+id = 17
+sprites = ["block/ice", "block/packed_ice", "block/blue_ice", "block/obsidian", "block/polished_*", "block/*_glazed_terracotta", "block/quartz_block_*", "block/smooth_stone", "block/prismarine_bricks", "block/dark_prismarine", "block/amethyst_block", "block/purpur_block", "block/purpur_pillar*"]

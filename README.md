@@ -2,13 +2,27 @@
 
 Shader leve no estilo anime / pixel art, pensado para notebook com i3, vídeo integrado e 6 GB de RAM.
 
-![Prévia do céu ao longo do dia](previa.png)
+![Prévia do céu](previa.png)
 
 A imagem mostra só o céu, renderizado fora do jogo com o mesmo código.
 
+## Novidades da 3.0
+
+- **Luz no estilo vibrante:** reflexo do sol em blocos, metais e polidos refletindo o céu, fachos de sol, de luar e
+  debaixo d'água, halos coloridos em volta de tochas, lava e portais.
+- **Mobs:** sombra suave, sombra de nuvem, contorno de luz (sol, tocha, lava, portal), molhado na chuva, olhos que
+  saltam no escuro.
+- **Sol e lua próprios:** sol quadrado que muda de cor com a altura; lua com crateras e as 8 fases.
+- **Céu vivo:** nuvens que se formam e se desfazem, dias mais limpos e dias mais carregados, pássaros e arco-íris
+  depois da chuva.
+- **Nether:** luz da lava vinda de baixo, cor própria por bioma, fumaça em movimento e lava viva.
+- **End:** luz violeta e turquesa, brilho do vazio, o clarão do End iluminando o mundo e um céu de nebulosa (no
+  pacote de interface).
+- **Visão sem enjoo:** saíram os pulsos de tela e o efeito de corrida; nada de desfoque ou distorção.
+
 ## Instalação
 
-1. Baixe `ceu_de_verao-1.7.0.hshader`.
+1. Baixe `ceu_de_verao-3.0.0.hshader`.
 2. No jogo: **Opções > Vídeo > Shaders > Shader Packs > Open Pack Folder**.
 3. Coloque o arquivo nessa pasta e clique em **Céu de Verão (Horizon)**.
 
@@ -24,6 +38,9 @@ Precisa de uma versão do Horizon com Shader API 0.2.
 | Upscaling | Quality (ou Balanced se travar) |
 | Sombras do sol | Ligado; desligue se travar |
 | Nitidez / alcance das sombras | 768 / 32 |
+| Qualidade da luz volumétrica | Baixo (padrão) |
+| Halos de luz no ar | 0 se ainda faltar FPS |
+| Reflexos em metais e polidos | 0 se ainda faltar FPS |
 | Alcance das nuvens | Baixo |
 | Quantidade de nuvens | 0 se ainda faltar FPS |
 | Sombra das nuvens no chão | 0 se ainda faltar FPS |
@@ -52,7 +69,7 @@ Aplique o preset de desempenho antes, se usar, porque ele desliga TAA e upscalin
 - O sol pega a cor do vidro colorido e da água que atravessa.
 - Blocos luminosos brilham na própria cor.
 - Folhas e plantas balançam ao vento, a água ondula e o chão fica molhado na chuva.
-- Visão humana: cores somem no escuro, a periferia perde cor, o sol ofusca e a tela reage a dano, pouca vida e corrida.
+- Visão humana: cores somem no escuro, a periferia perde cor, o sol ofusca e a tela reage de leve a dano e pouca vida.
 
 ## Céu, vento, água e chuva
 
@@ -89,17 +106,18 @@ A névoa, o tom do céu e as partículas mudam com o bioma, em transição de al
 
 - A névoa só esconde o limite do mundo gerado; perto de você nada é encoberto.
 - Cavernas em sombra fria com poeira no ar. Na cidade ancestral (deep dark) o sculk pulsa, há almas flutuando e uma
-  batida escura nas bordas da tela.
+  borda escura na tela.
 - Dentro d'água: rede de luz no fundo, fachos vindos de cima e plâncton. Na superfície do mar aberto, cristas de espuma.
 - Dappled Forest: céu âmbar e folhas vermelhas, laranjas e amarelas caindo.
 
-## Interface
+## Interface "Janela de Verão"
 
-O shader não muda menus; isso é feito pelo pacote de texturas `ceu_de_verao_interface.zip`, que redesenha o
-inventário, baús, bancada, fornalhas, as demais estações e a barra de itens.
+O shader não muda menus; isso é feito pelo pacote de texturas `ceu_de_verao_interface.zip`. Ele redesenha o
+inventário, baús, shulkers, bancada, fornalhas, todas as estações, aldeão, farol, cavalo, o inventário criativo,
+o livro de receitas, botões, caixas de dica e a barra de itens. Também traz o céu do End.
 
 1. Coloque o zip na pasta `resourcepacks`.
-2. No jogo, vá em **Opções > Pacotes de recursos** e ative.
+2. No jogo, vá em **Opções > Pacotes de recursos**, desative a interface antiga e ative esta.
 
 ![Prévia da interface](previa_interface.png)
 
